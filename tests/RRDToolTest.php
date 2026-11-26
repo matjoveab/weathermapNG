@@ -4,6 +4,7 @@ namespace LibreNMS\Plugins\WeathermapNG\Tests;
 
 use LibreNMS\Plugins\WeathermapNG\RRD\RRDTool;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Process\Process;
 
 class RRDToolTest extends TestCase
 {
@@ -77,10 +78,6 @@ class RRDToolTest extends TestCase
         $this->assertEquals('2500', $row['traffic_out']);
     }
 
-    // Note: Full RRD testing requires actual RRD files and rrdtool binary
-    // These basic tests verify the class structure and error handling
-    // Comprehensive testing would require test RRD files and rrdtool installation
-
     private function parseOutput(string $output, string $metric): array
     {
         $method = (new \ReflectionClass($this->rrdTool))->getMethod('parseRRDOutput');
@@ -149,6 +146,15 @@ class RRDToolTest extends TestCase
         $this->assertSame([], $method->invoke($this->rrdTool, "INOCTETS OUTOCTETS\n1750000600: nan U\n"));
     }
 
+    public function test_parses_locale_decimal_separator(): void
+    {
+        $output = "INOCTETS OUTOCTETS\n1750000000: 1,25e+02 2,50e+02\n";
+        $method = new \ReflectionMethod($this->rrdTool, 'parseLastRow');
+
+        $this->assertSame(['INOCTETS' => '1.25e+02', 'OUTOCTETS' => '2.50e+02'], $method->invoke($this->rrdTool, $output));
+        $this->assertSame([['timestamp' => 1750000000, 'value' => 125.0]], $this->parseOutput($output, 'traffic_in'));
+    }
+
     public function test_rrdcached_socket_is_passed_to_fetch_command(): void
     {
         $method = new \ReflectionMethod($this->rrdTool, 'withRrdcached');
@@ -161,6 +167,71 @@ class RRDToolTest extends TestCase
             );
         } finally {
             config(['weathermapng.rrdcached.socket' => $previous]);
+        }
+    }
+
+    public function test_short_periods_are_durations_instead_of_timezone_offsets(): void
+    {
+        $method = new \ReflectionMethod($this->rrdTool, 'periodStart');
+        $end = 1700000000;
+        $timezone = date_default_timezone_get();
+        date_default_timezone_set('Europe/Stockholm');
+        try {
+            $this->assertSame($end - 600, $method->invoke($this->rrdTool, '10m', $end));
+            $this->assertSame($end - 300, $method->invoke($this->rrdTool, '5m', $end));
+            $this->assertSame($end - 3600, $method->invoke($this->rrdTool, '1h', $end));
+            $this->assertSame($end - 7200, $method->invoke($this->rrdTool, '2 hours', $end));
+        } finally {
+            date_default_timezone_set($timezone);
+        }
+    }
+
+    public function test_invalid_period_is_rejected(): void
+    {
+        $method = new \ReflectionMethod($this->rrdTool, 'periodStart');
+        $this->expectException(\InvalidArgumentException::class);
+        $method->invoke($this->rrdTool, '0m', 1700000000);
+    }
+
+    public function test_fetches_recent_values_from_a_real_rrd(): void
+    {
+        $binary = getenv('WEATHERMAPNG_TEST_RRDTOOL');
+        if (!$binary || !is_file($binary)) {
+            $this->markTestSkipped('Set WEATHERMAPNG_TEST_RRDTOOL to an rrdtool executable');
+        }
+
+        $path = tempnam(sys_get_temp_dir(), 'wmng_rrd_');
+        $this->assertNotFalse($path);
+        unlink($path);
+        $previousPath = config('weathermapng.rrdtool_path');
+        $previousSocket = config('weathermapng.rrdcached.socket');
+        config(['weathermapng.rrdtool_path' => $binary, 'weathermapng.rrdcached.socket' => null]);
+
+        try {
+            $now = time();
+            $create = new Process([
+                $binary, 'create', $path, '--start', (string) ($now - 600), '--step', '60',
+                'DS:INOCTETS:GAUGE:120:0:U', 'DS:OUTOCTETS:GAUGE:120:0:U', 'RRA:AVERAGE:0.5:1:20',
+            ]);
+            $create->mustRun();
+            $update = new Process([
+                $binary, 'update', $path,
+                ($now - 240) . ':100:200', ($now - 180) . ':100:200',
+                ($now - 120) . ':100:200', ($now - 60) . ':100:200',
+            ]);
+            $update->mustRun();
+
+            $tool = new RRDTool();
+            $values = $tool->getLastValues($path);
+            $this->assertEqualsWithDelta(100, $values['traffic_in'], 0.01);
+            $this->assertEqualsWithDelta(200, $values['traffic_out'], 0.01);
+            $this->assertEqualsWithDelta(100, $tool->getLastValue($path, 'traffic_in'), 0.01);
+            $this->assertNotEmpty($tool->fetch($path, 'traffic_in', '1h'));
+        } finally {
+            config(['weathermapng.rrdtool_path' => $previousPath, 'weathermapng.rrdcached.socket' => $previousSocket]);
+            if (is_file($path)) {
+                unlink($path);
+            }
         }
     }
 }

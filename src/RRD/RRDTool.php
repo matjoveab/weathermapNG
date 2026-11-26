@@ -45,8 +45,8 @@ class RRDTool
             return [];
         }
 
-        $start = strtotime("-{$period}");
         $end = time();
+        $start = $this->periodStart($period, $end);
 
         $command = [
             $this->rrdtoolPath,
@@ -115,7 +115,7 @@ class RRDTool
                 }
 
                 $valueArray = preg_split('/\s+/', $values);
-                $value = isset($valueArray[$metricIndex]) ? trim($valueArray[$metricIndex]) : null;
+                $value = isset($valueArray[$metricIndex]) ? str_replace(',', '.', trim($valueArray[$metricIndex])) : null;
 
                 if (
                     $value !== null &&
@@ -211,8 +211,8 @@ class RRDTool
             return [];
         }
 
-        $start = strtotime("-{$period}");
         $end = time();
+        $start = $this->periodStart($period, $end);
 
         $command = [
             $this->rrdtoolPath,
@@ -251,6 +251,28 @@ class RRDTool
         }
 
         return $command;
+    }
+
+    private function periodStart(string $period, int $end): int
+    {
+        if (preg_match('/^\s*(\d+)\s*([smhdw])\s*$/i', $period, $matches)) {
+            $units = ['s' => 1, 'm' => 60, 'h' => 3600, 'd' => 86400, 'w' => 604800];
+            $multiplier = $units[strtolower($matches[2])];
+            $amount = filter_var(ltrim($matches[1], '0') ?: '0', FILTER_VALIDATE_INT);
+            if ($amount === false || $amount > intdiv(PHP_INT_MAX, $multiplier)) {
+                throw new \InvalidArgumentException("Invalid RRD period: {$period}");
+            }
+            $seconds = $amount * $multiplier;
+            $start = $end - $seconds;
+        } else {
+            $start = strtotime('-' . trim($period), $end);
+        }
+
+        if ($start === false || $start >= $end) {
+            throw new \InvalidArgumentException("Invalid RRD period: {$period}");
+        }
+
+        return $start;
     }
 
     /**
@@ -303,7 +325,7 @@ class RRDTool
 
                 $valueArray = preg_split('/\s+/', $values);
                 foreach ($headers as $i => $name) {
-                    $value = isset($valueArray[$i]) ? trim($valueArray[$i]) : null;
+                    $value = isset($valueArray[$i]) ? str_replace(',', '.', trim($valueArray[$i])) : null;
                     if ($this->isValidValue($value)) {
                         $lastRow[$name] = $value;
                     }
