@@ -102,8 +102,17 @@ class PortUtilService
             return $this->fetchPortData($portId);
         }
 
-        return Cache::remember($cacheKey, $cacheTtl, function () use ($portId) {
-            return $this->fetchPortData($portId);
+        $unavailableKey = "{$cacheKey}.unavailable";
+        if (Cache::get($unavailableKey)) {
+            return null;
+        }
+
+        return Cache::remember($cacheKey, $cacheTtl, function () use ($portId, $unavailableKey) {
+            $traffic = $this->fetchPortData($portId);
+            if ($traffic === null) {
+                Cache::put($unavailableKey, true, 10);
+            }
+            return $traffic;
         });
     }
 
@@ -147,7 +156,7 @@ class PortUtilService
         $in = 0;
         $out = 0;
         foreach ($portIds as $portId) {
-            $traffic = $this->rrdService->getPortTraffic((int) $portId);
+            $traffic = $this->getPortData((int) $portId);
             if ($traffic !== null) {
                 $in += (int) ($traffic['in'] ?? 0);
                 $out += (int) ($traffic['out'] ?? 0);

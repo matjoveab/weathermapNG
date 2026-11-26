@@ -3,11 +3,19 @@
 namespace LibreNMS\Plugins\WeathermapNG\Tests;
 
 use PHPUnit\Framework\TestCase;
+use Illuminate\Support\Facades\Cache;
 use LibreNMS\Plugins\WeathermapNG\Services\PortUtilService;
 use LibreNMS\Plugins\WeathermapNG\Services\RrdDataService;
 
 class PortUtilServiceTest extends TestCase
 {
+    protected function tearDown(): void
+    {
+        Cache::forget('weathermapng.port.traffic.v2.101.unavailable');
+        Cache::forget('weathermapng.port.traffic.v2.102.unavailable');
+        parent::tearDown();
+    }
+
     private function createServiceWithMockRrd(array $portDataMap, array $speeds = []): PortUtilService
     {
         $rrdService = $this->createMock(RrdDataService::class);
@@ -146,6 +154,20 @@ class PortUtilServiceTest extends TestCase
         $this->assertNull($result['out_bps']);
         $this->assertNull($result['pct']);
         $this->assertSame('No RRD data available', $result['err']);
+    }
+
+    public function test_unavailable_port_is_retried_after_negative_cache_expires(): void
+    {
+        $rrd = $this->createMock(RrdDataService::class);
+        $rrd->expects($this->exactly(2))->method('getPortTraffic')
+            ->with(101)
+            ->willReturnOnConsecutiveCalls(null, ['in' => 100, 'out' => 200]);
+        $service = new PortUtilService($rrd);
+
+        $this->assertNull($service->getPortData(101));
+        $this->assertNull($service->getPortData(101));
+        Cache::forget('weathermapng.port.traffic.v2.101.unavailable');
+        $this->assertSame(['in' => 100, 'out' => 200], $service->getPortData(101));
     }
 
     public function test_capacity_falls_back_to_port_speed_but_configured_value_takes_precedence(): void

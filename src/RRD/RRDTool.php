@@ -59,7 +59,7 @@ class RRDTool
             (string)$end,
         ];
 
-        $process = new Process($this->withRrdcached($command));
+        $process = $this->fetchProcess($command);
         $process->run();
 
         if (!$process->isSuccessful()) {
@@ -225,7 +225,7 @@ class RRDTool
             (string)$end,
         ];
 
-        $process = new Process($this->withRrdcached($command));
+        $process = $this->fetchProcess($command);
         $process->run();
 
         if (!$process->isSuccessful()) {
@@ -239,18 +239,23 @@ class RRDTool
         return $this->parseLastRow($process->getOutput());
     }
 
-    private function withRrdcached(array $command): array
+    private function fetchProcess(array $command): Process
     {
         $daemon = config('weathermapng.rrdcached.socket');
         if (!$daemon && class_exists(\App\Facades\LibrenmsConfig::class)) {
             $daemon = \App\Facades\LibrenmsConfig::get('rrdcached');
         }
+        $environment = [];
         if ($daemon) {
             $command[] = '--daemon';
             $command[] = $daemon;
+            if (!str_starts_with($daemon, '/') && !str_starts_with($daemon, 'unix:')) {
+                $base = (string) config('weathermapng.rrd_base', '/opt/librenms/rrd');
+                $environment['RRDCACHED_STRIPPATH'] = rtrim($base, '/') . '/';
+            }
         }
 
-        return $command;
+        return new Process($command, null, $environment);
     }
 
     private function periodStart(string $period, int $end): int

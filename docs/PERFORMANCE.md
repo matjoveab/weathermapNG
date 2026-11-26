@@ -106,6 +106,9 @@ id, so writes invalidate the relevant data without wildcard clearing:
 | `RrdDataService` | Request-local only | RRD file metadata |
 
 Persistent entries use `weathermapng.cache_ttl` (default 300 seconds).
+Failed port traffic reads are cached as unavailable for ten seconds to avoid
+repeated subprocesses and log messages while still allowing a quick retry.
+Device aggregates reuse the per-port traffic cache.
 `RrdDataService` caches reset per request so polls never read stale RRD
 metadata. When changing map, node, link, device lookup, or live traffic
 behavior, verify that cache keys do not collide and that writes invalidate what

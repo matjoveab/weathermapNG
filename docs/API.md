@@ -131,9 +131,11 @@ capacity, or the lowest positive LibreNMS port `ifSpeed` when no capacity is
 configured. `pct` is `null` when capacity or traffic is unavailable; `err`
 reports unavailable port data. RRD traffic uses the latest valid samples within
 the last ten minutes and uses the configured LibreNMS or WeathermapNG
-`rrdcached` socket when present. `metrics` values are `null` when the node has no
-device or metrics are disabled in config. `traffic.source` is `ports`, `device`,
-`demo`, or `none` (no traffic read). `alerts.nodes`
+`rrdcached` socket when present. For a network rrdcached, the configured
+`weathermapng.rrd_base` must correspond to the daemon's base directory; RRDtool
+strips that local prefix before sending the path to the daemon. `metrics` values
+are `null` when the node has no device or metrics are disabled in config.
+`traffic.source` is `ports`, `device`, `demo`, or `none` (no traffic read). `alerts.nodes`
 holds an entry for every node backed by a device, with `count` and `severity`
 (`warning`, `critical`, or `severe`; `count: 0` when clear).
 `alerts.links` lists only links with port alerts, keyed by link ID, with

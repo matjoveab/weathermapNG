@@ -155,18 +155,28 @@ class RRDToolTest extends TestCase
         $this->assertSame([['timestamp' => 1750000000, 'value' => 125.0]], $this->parseOutput($output, 'traffic_in'));
     }
 
-    public function test_rrdcached_socket_is_passed_to_fetch_command(): void
+    public function test_rrdcached_socket_and_remote_path_prefix_are_passed_to_fetch_process(): void
     {
-        $method = new \ReflectionMethod($this->rrdTool, 'withRrdcached');
+        $method = new \ReflectionMethod($this->rrdTool, 'fetchProcess');
         $previous = config('weathermapng.rrdcached.socket');
+        $previousBase = config('weathermapng.rrd_base');
         config(['weathermapng.rrdcached.socket' => 'unix:/run/rrdcached.sock']);
         try {
-            $this->assertSame(
-                ['rrdtool', 'fetch', '--daemon', 'unix:/run/rrdcached.sock'],
-                $method->invoke($this->rrdTool, ['rrdtool', 'fetch'])
-            );
+            $process = $method->invoke($this->rrdTool, ['rrdtool', 'fetch']);
+            $this->assertStringContainsString('--daemon', $process->getCommandLine());
+            $this->assertStringContainsString('unix:/run/rrdcached.sock', $process->getCommandLine());
+            $this->assertArrayNotHasKey('RRDCACHED_STRIPPATH', $process->getEnv());
+
+            config(['weathermapng.rrdcached.socket' => 'tcp:127.0.0.1:42217', 'weathermapng.rrd_base' => '/opt/librenms/rrd/']);
+            $process = $method->invoke($this->rrdTool, ['rrdtool', 'fetch']);
+            $this->assertStringContainsString('tcp:127.0.0.1:42217', $process->getCommandLine());
+            $this->assertSame('/opt/librenms/rrd/', $process->getEnv()['RRDCACHED_STRIPPATH']);
+
+            $process = $method->invoke($this->rrdTool, [PHP_BINARY, '-r', 'echo getenv("RRDCACHED_STRIPPATH");', '--']);
+            $process->mustRun();
+            $this->assertSame('/opt/librenms/rrd/', $process->getOutput());
         } finally {
-            config(['weathermapng.rrdcached.socket' => $previous]);
+            config(['weathermapng.rrdcached.socket' => $previous, 'weathermapng.rrd_base' => $previousBase]);
         }
     }
 
