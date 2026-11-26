@@ -47,7 +47,7 @@ class EditorStyleTest extends TestCase
         $this->assertStringContainsString("'nodes.*.meta' => 'nullable|array'", $content);
         $this->assertStringContainsString("'nodes.*.meta.color' => 'nullable|string|max:20|regex:/^#[0-9a-fA-F]{6}$/'", $content);
         $this->assertStringContainsString("'nodes.*.meta.label_color' => 'nullable|string|max:20|regex:/^#[0-9a-fA-F]{6}$/'", $content);
-        $this->assertStringContainsString("'nodes.*.meta.shape' => 'nullable|string|in:circle,square,diamond,triangle'", $content);
+        $this->assertStringContainsString("'nodes.*.meta.shape' => 'nullable|string|in:circle,square,diamond,triangle,cloud'", $content);
         $this->assertStringContainsString("'nodes.*.meta.size' => 'nullable|numeric|min:6|max:40'", $content);
     }
 
@@ -117,7 +117,7 @@ class EditorStyleTest extends TestCase
                         'interface_id' => 5,
                         'tooltip' => 'keep me',
                         'color' => '#112233',
-                        'shape' => 'triangle',
+                        'shape' => 'cloud',
                         'bogus' => 'kept',
                     ],
                 ],
@@ -129,7 +129,7 @@ class EditorStyleTest extends TestCase
         $this->assertSame('keep me', $data['nodes'][0]['meta']['tooltip']);
         $this->assertSame('kept', $data['nodes'][0]['meta']['bogus']);
         $this->assertSame('#112233', $data['nodes'][0]['meta']['color']);
-        $this->assertSame('triangle', $data['nodes'][0]['meta']['shape']);
+        $this->assertSame('cloud', $data['nodes'][0]['meta']['shape']);
     }
 
     public function test_editor_save_and_export_payloads_merge_node_meta(): void
@@ -151,7 +151,7 @@ class EditorStyleTest extends TestCase
         $content = editor_source();
 
         $this->assertStringContainsString('function getNodeStyle(node)', $content);
-        $this->assertStringContainsString("NODE_STYLE_SHAPES = ['circle', 'square', 'diamond', 'triangle']", $content);
+        $this->assertStringContainsString("NODE_STYLE_SHAPES = ['circle', 'square', 'diamond', 'triangle', 'cloud']", $content);
         $this->assertStringContainsString('traceNodeShape(ctx, node, radius, style.shape)', $content);
         $this->assertStringContainsString("ctx.fillStyle = (S.linkMode && S.linkStart === node) ? '#fd7e14' : style.color;", $content);
         $this->assertStringContainsString('ctx.fillStyle = style.labelColor;', $content);
@@ -189,6 +189,7 @@ class EditorStyleTest extends TestCase
         $this->assertStringContainsString('<option value="square">Square</option>', $content);
         $this->assertStringContainsString('<option value="diamond">Diamond</option>', $content);
         $this->assertStringContainsString('<option value="triangle">Triangle</option>', $content);
+        $this->assertStringContainsString('<option value="cloud">Internet cloud</option>', $content);
         $this->assertStringContainsString('id="apply-style-selected-btn"', $content);
         $this->assertStringContainsString('onclick="applyStyleToSelected()"', $content);
         $this->assertStringContainsString('function applyStyleToSelected()', $content);

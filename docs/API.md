@@ -212,11 +212,11 @@ editor, the embed view, and the SVG export:
 |-----|--------|--------|
 | `meta.color` | `#RRGGBB` | Node fill, replacing the status/device color. |
 | `meta.label_color` | `#RRGGBB` | Label text color. |
-| `meta.shape` | `circle`, `square`, `diamond`, `triangle` | Shape, replacing the device-type shape derived from the label. |
+| `meta.shape` | `circle`, `square`, `diamond`, `triangle`, `cloud` | Shape, replacing the device-type shape derived from the label. |
 | `meta.size` | 6–40 | World-unit radius. The embed and SVG renderers scale their 10-unit shapes by `size / 10`; the editor uses the value as the circle radius (its default is 12). |
 
 `POST /api/maps/{map}/save` and import normalize those keys: hex colors are
-lowercased, the four shape names are accepted, `size` must be numeric 6–40, and
+lowercased, the listed shape names are accepted, `size` must be numeric 6–40, and
 invalid values are dropped rather than defaulted. Every other `meta` key
 (`sub_map_id`, `interface_id`, `tooltip`) is preserved. The editor's node
 sidebar edits the same fields and offers `Apply style to all selected` for a

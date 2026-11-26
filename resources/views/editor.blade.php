@@ -394,6 +394,7 @@
                         <option value="square">Square</option>
                         <option value="diamond">Diamond</option>
                         <option value="triangle">Triangle</option>
+                        <option value="cloud">Internet cloud</option>
                     </select>
                 </div>
                 <div class="form-group mb-2">

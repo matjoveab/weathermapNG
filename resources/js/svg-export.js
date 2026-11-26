@@ -9,7 +9,7 @@
 // Per-node style lives flat in wmng_nodes.meta:
 //   meta.color        #RRGGBB node fill override
 //   meta.label_color  #RRGGBB label text override
-//   meta.shape        circle|square|diamond|triangle
+//   meta.shape        circle|square|diamond|triangle|cloud
 //   meta.size         numeric 6..40 world-unit radius; natural embed shapes
 //                     scale by size/10 (the embed's natural circle radius)
 // Invalid values are dropped rather than emitted.
@@ -25,7 +25,7 @@
     const NODE_RADIUS = 10; // natural circle radius in the embed renderer
     const MIN_NODE_SIZE = 6;
     const MAX_NODE_SIZE = 40;
-    const SHAPES = ['circle', 'square', 'diamond', 'triangle'];
+    const SHAPES = ['circle', 'square', 'diamond', 'triangle', 'cloud'];
     const VIA_STYLES = ['straight', 'angled', 'curved'];
     const SECONDARY_LABEL_MIN_SCALE = 0.6;
     const PARTICLE_CAP = 1500;
@@ -158,6 +158,8 @@
                 return `<polygon points="0,-10 10,0 0,10 -10,0"${paint}/>`;
             case 'triangle':
                 return `<polygon points="0,-11 10,8 -10,8"${paint}/>`;
+            case 'cloud':
+                return `<path d="M -6 7 C -10 7 -10 0 -7 -1 C -7 -6 -2 -8 1 -5 C 4 -9 9 -6 8 -2 C 10 -1 10 7 7 7 Z"${paint}/>`;
             case 'firewall':
                 return `<path d="M 0 -12 L 10 -6 L 10 4 Q 10 12 0 14 Q -10 12 -10 4 L -10 -6 Z"${paint}/>`;
             default:

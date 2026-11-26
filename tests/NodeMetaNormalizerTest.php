@@ -70,6 +70,11 @@ class NodeMetaNormalizerTest extends TestCase
         $this->assertSame('circle', $out['shape']);
     }
 
+    public function test_preserves_cloud_shape(): void
+    {
+        $this->assertSame('cloud', NodeMetaNormalizer::sanitize(['shape' => ' Cloud '])['shape']);
+    }
+
     public function test_handles_empty_and_list_shaped_meta(): void
     {
         $this->assertSame([], NodeMetaNormalizer::sanitize([]));

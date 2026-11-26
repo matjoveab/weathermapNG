@@ -659,6 +659,16 @@ function embedUrl(path) {
             ctx.closePath();
             ctx.fill();
             ctx.stroke();
+        } else if (nodeType === 'cloud') {
+            ctx.beginPath();
+            ctx.moveTo(-6, 7);
+            ctx.bezierCurveTo(-10, 7, -10, 0, -7, -1);
+            ctx.bezierCurveTo(-7, -6, -2, -8, 1, -5);
+            ctx.bezierCurveTo(4, -9, 9, -6, 8, -2);
+            ctx.bezierCurveTo(10, -1, 10, 7, 7, 7);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
         } else if (nodeType === 'triangle') {
             ctx.beginPath();
             ctx.moveTo(0, -11);

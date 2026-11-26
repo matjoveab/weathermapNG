@@ -382,7 +382,7 @@ function getNodeColor(node) {
     return '#6c757d';  // unknown
 }
 
-const NODE_STYLE_SHAPES = ['circle', 'square', 'diamond', 'triangle'];
+const NODE_STYLE_SHAPES = ['circle', 'square', 'diamond', 'triangle', 'cloud'];
 const NODE_STYLE_HEX = /^#[0-9a-fA-F]{6}$/;
 
 /**
@@ -431,6 +431,14 @@ function traceNodeShape(ctx, node, radius, shape) {
         ctx.moveTo(node.x, node.y - radius);
         ctx.lineTo(node.x + radius * 0.866, node.y + radius * 0.5);
         ctx.lineTo(node.x - radius * 0.866, node.y + radius * 0.5);
+        ctx.closePath();
+    } else if (shape === 'cloud') {
+        const x = node.x, y = node.y, s = radius / 10;
+        ctx.moveTo(x - 6 * s, y + 7 * s);
+        ctx.bezierCurveTo(x - 10 * s, y + 7 * s, x - 10 * s, y, x - 7 * s, y - s);
+        ctx.bezierCurveTo(x - 7 * s, y - 6 * s, x - 2 * s, y - 8 * s, x + s, y - 5 * s);
+        ctx.bezierCurveTo(x + 4 * s, y - 9 * s, x + 9 * s, y - 6 * s, x + 8 * s, y - 2 * s);
+        ctx.bezierCurveTo(x + 10 * s, y - s, x + 10 * s, y + 7 * s, x + 7 * s, y + 7 * s);
         ctx.closePath();
     } else if (shape === 'network') {
         ctx.rect(node.x - radius, node.y - radius * 0.7, radius * 2, radius * 1.4);

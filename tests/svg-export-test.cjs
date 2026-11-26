@@ -183,6 +183,10 @@ const networkSvg = build({ nodes: [{ id: 1, label: 'device-01', device_id: 42, s
 assert.ok(networkSvg.includes('<rect x="-10" y="-7" width="20" height="14" rx="2" fill="#28a745"'));
 assert.ok(networkSvg.includes('M -6 0 H -4 M -2 0 H 0 M 2 0 H 4 M 6 0 H 8'));
 
+const cloudSvg = build({ nodes: [{ id: 2, label: 'Internet', x: 30, y: 40, meta: { shape: 'cloud', color: '#123456', size: 20 } }] });
+assert.ok(cloudSvg.includes('transform="translate(30 40) scale(2)"'));
+assert.ok(cloudSvg.includes('<path d="M -6 7 C -10 7 -10 0 -7 -1 C -7 -6 -2 -8 1 -5 C 4 -9 9 -6 8 -2 C 10 -1 10 7 7 7 Z" fill="#123456"'));
+
 // Particle budget: density multiplier tiers plus the 1500-particle hard cap.
 const tiers = [
     [0, 1], [100, 1], [150, 1],

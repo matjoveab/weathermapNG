@@ -44,7 +44,7 @@ class SaveMapRequest extends FormRequest
             'nodes.*.meta' => 'nullable|array',
             'nodes.*.meta.color' => 'nullable|string|max:20|regex:/^#[0-9a-fA-F]{6}$/',
             'nodes.*.meta.label_color' => 'nullable|string|max:20|regex:/^#[0-9a-fA-F]{6}$/',
-            'nodes.*.meta.shape' => 'nullable|string|in:circle,square,diamond,triangle',
+            'nodes.*.meta.shape' => 'nullable|string|in:circle,square,diamond,triangle,cloud',
             'nodes.*.meta.size' => 'nullable|numeric|min:6|max:40',
 
             'links' => 'present|array|max:2000',
@@ -93,7 +93,7 @@ class SaveMapRequest extends FormRequest
             'options.default_link_style.via_style.in' => 'Default link style must be straight, angled, or curved',
             'nodes.*.meta.color.regex' => 'Node fill color must be a valid hex color (e.g., #28a745)',
             'nodes.*.meta.label_color.regex' => 'Node label color must be a valid hex color',
-            'nodes.*.meta.shape.in' => 'Node shape must be circle, square, diamond, or triangle',
+            'nodes.*.meta.shape.in' => 'Node shape must be circle, square, diamond, triangle, or cloud',
             'nodes.*.meta.size.min' => 'Node size must be at least 6',
             'nodes.*.meta.size.max' => 'Node size must not exceed 40',
             'links.*.style.color.regex' => 'Link style color must be a valid hex color',

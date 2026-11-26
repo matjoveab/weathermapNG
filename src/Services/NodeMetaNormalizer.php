@@ -10,7 +10,7 @@ namespace LibreNMS\Plugins\WeathermapNG\Services;
  * an unrelated save, so every write path routes meta through here:
  *
  *   - `color` / `label_color`  #RRGGBB, lowercased
- *   - `shape`                  circle | square | diamond | triangle
+ *   - `shape`                  circle | square | diamond | triangle | cloud
  *   - `size`                   numeric 6..40
  *
  * Every other meta key (interface_id, sub_map_id, tooltip, ...) is preserved
@@ -20,7 +20,7 @@ namespace LibreNMS\Plugins\WeathermapNG\Services;
 final class NodeMetaNormalizer
 {
     private const STYLE_KEYS = ['color', 'label_color', 'shape', 'size'];
-    private const SHAPES = ['circle', 'square', 'diamond', 'triangle'];
+    private const SHAPES = ['circle', 'square', 'diamond', 'triangle', 'cloud'];
     private const MIN_SIZE = 6;
     private const MAX_SIZE = 40;
 

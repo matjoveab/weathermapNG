@@ -60,6 +60,11 @@ Device-backed nodes without a recognized device type or explicit shape use a
 network-device symbol. Red pulsing indicates that LibreNMS reports the device
 as down; an explicit node shape still overrides the default symbol.
 
+To represent the internet, add a node without selecting a device in the editor,
+set its label and choose **Internet cloud** under **Shape**, then connect it to
+the routers using Link Mode. Select each router's internet-facing port in its
+link properties to display traffic; the cloud itself needs no port.
+
 ## Live and polling behavior
 
 - The first paint uses server-rendered traffic, status, metrics, and alerts, so

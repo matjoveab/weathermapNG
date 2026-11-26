@@ -240,6 +240,39 @@ vm.runInContext(fs.readFileSync(path.join(root, 'resources/js/editor-canvas.js')
 assert.equal(editorContext.getNodeStyle({ deviceId: 42 }).shape, 'network');
 assert.equal(editorContext.getNodeStyle({ deviceId: 42, meta: { shape: 'circle' } }).shape, 'circle');
 assert.equal(editorContext.getNodeStyle({}).shape, 'circle');
+assert.equal(editorContext.getNodeStyle({ meta: { shape: 'cloud' } }).shape, 'cloud');
+
+const editorCloud = [];
+const editorCloudCtx = {
+    beginPath() {},
+    moveTo(...args) { editorCloud.push(['moveTo', ...args]); },
+    bezierCurveTo(...args) { editorCloud.push(['bezierCurveTo', ...args]); },
+    closePath() { editorCloud.push(['closePath']); },
+};
+editorContext.traceNodeShape(editorCloudCtx, { x: 0, y: 0 }, 10, 'cloud');
+const embedCloud = [];
+const embedCloudCtx = new Proxy({}, {
+    get(target, name) {
+        if (name === 'moveTo' || name === 'bezierCurveTo' || name === 'closePath') {
+            return (...args) => embedCloud.push([name, ...args]);
+        }
+        return () => {};
+    },
+});
+const embedCloudContext = {
+    ctx: embedCloudCtx,
+    svgExport: require('../resources/js/svg-export.js'),
+    getNodeColor: () => '#123456',
+    isWarningNode: () => false,
+    defaultNodeStyle: {},
+    userScale: 1,
+    nodeGeoms: [],
+};
+vm.createContext(embedCloudContext);
+vm.runInContext(functionBody(app, 'drawNode'), embedCloudContext);
+embedCloudContext.drawNode({ id: 1, label: 'Internet', status: 'up', meta: { shape: 'cloud', size: 20 } });
+assert.deepEqual(embedCloud, editorCloud, 'editor and embed use the same cloud outline');
+assert.equal(embedCloudContext.nodeGeoms[0].r, 20, 'cloud hover area follows its size');
 const paths = [];
 const editorCanvas = {
     beginPath() {},
