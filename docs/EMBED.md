@@ -89,7 +89,7 @@ Both buttons download from the browser; nothing is rendered server-side.
 | Export | Content | Filename |
 |--------|---------|----------|
 | PNG | The visible viewport: background, map, labels, and flow particles at the current zoom/pan. | `weathermap-<mapId>.png` |
-| SVG | A static full-map snapshot with the same colors, shapes, thresholds, node labels, Σ traffic when live values exist, and link labels. No animation, CPU/MEM line, minimap, or current zoom. | `weathermap-<mapId>.svg` |
+| SVG | A static full-map snapshot with the same colors, shapes, thresholds, node labels, and link labels. No animation, CPU/MEM line, minimap, or current zoom. | `weathermap-<mapId>.svg` |
 
 The SVG is a self-contained document: `viewBox` matches the map dimensions, the
 background rect uses `map.background`, and there are no external assets,
@@ -112,10 +112,8 @@ The viewer reduces work instead of dropping frames on large or busy maps.
   links the allowance is zero and flow animation is skipped rather than
   exceeding the cap. The Flow, Particle Density, and Particle Speed controls
   apply on top of this budget.
-- **Zoomed-out labels.** Below zoom `0.6`, nodes keep their name but drop the
-  Σ traffic line. Link labels are unaffected; zoom in to restore it.
-- **`?metrics=0`.** Hides CPU/MEM in node tooltips; node names and traffic totals
-  stay visible.
+- **`?metrics=0`.** Hides CPU/MEM in node tooltips; node names and traffic details
+  remain available.
 - **Reduced motion.** With the OS reduced-motion preference, flow particles
   start disabled and dash-animation offsets stop advancing. Use the Flow button
   to enable them. The map stays fully readable.
@@ -214,7 +212,6 @@ embedding (check its `X-Frame-Options` and CSP `frame-ancestors`).
 | `401` on the embed URL | Token mismatch; the environment may still hold an old value. |
 | Traffic never updates | Reverse proxy buffering blocks SSE; try `?sse=0&interval=30`. |
 | Graph popups never appear | `graphs=0`, kiosk mode, or an anonymous token request (RRD needs a session). |
-| Secondary labels disappear | Zoom is below `0.6`; zoom in to restore the Σ traffic line. |
 | Flow animation missing | The map has over 1500 links (flow is skipped), Flow is off, or reduced motion is set. |
 | Map appears small with margins | The viewer centers the map and limits automatic scaling to 1× (2× in kiosk mode); match the iframe aspect ratio to the map. |
 

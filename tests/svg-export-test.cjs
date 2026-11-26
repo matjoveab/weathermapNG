@@ -5,7 +5,6 @@ const {
     nodeStyle,
     nodeShape,
     sizeScale,
-    showSecondaryLabels,
     particleBudget,
 } = require('../resources/js/svg-export.js');
 
@@ -117,7 +116,7 @@ assert.ok(svg.includes('<polygon points="0,-11 10,8 -10,8" fill="#123456"'), 'me
 assert.ok(svg.includes('transform="translate(500 100) scale(2)"'), 'meta.size scales the natural shape');
 assert.ok(svg.includes('fill="#abcdef">web'), 'meta.label_color wins for the label');
 assert.ok(svg.includes('font-size="12" fill="#333333">core-router'), 'default node label color from map options');
-assert.ok(svg.includes('Σ 2.00 Gb/s'), 'node traffic aggregate label is escaped text');
+assert.equal(svg.includes('Σ 2.00 Gb/s'), false, 'node traffic is not shown under nodes');
 
 // Warning status color.
 const warning = build(map, { nodes: { 1: { status: 'up', metrics: { cpu: 95 } } } });
@@ -206,11 +205,4 @@ assert.equal(particleBudget('200').multiplier, 0.5, 'numeric strings accepted');
 assert.equal(particleBudget(-5).multiplier, 1);
 assert.equal(particleBudget(100, 900).perLinkCap, 9, 'custom cap honoured');
 
-// Zoom label threshold.
-assert.equal(showSecondaryLabels(0.6), true, '0.6 is the inclusive boundary');
-assert.equal(showSecondaryLabels(0.59), false);
-assert.equal(showSecondaryLabels(1), true);
-assert.equal(showSecondaryLabels(0.5), false);
-assert.equal(showSecondaryLabels(undefined), true);
-
-console.log('PASS: SVG export envelope, escaping, link geometry, node style overrides, particle budget and label threshold');
+console.log('PASS: SVG export envelope, escaping, link geometry, node style overrides and particle budget');

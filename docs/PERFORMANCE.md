@@ -70,12 +70,6 @@ map's link count:
 The Flow, Particle Density, and Particle Speed controls apply on top of this
 budget.
 
-### Zoom-based label hiding
-
-Below 0.6 zoom the embed hides the secondary node traffic total while keeping
-node labels. CPU/MEM values are available in node tooltips. Link labels are not
-affected. This keeps dense maps readable without removing identity.
-
 ### Batched server queries
 
 The live, embed, and SSE paths preload everything the serializer reads:

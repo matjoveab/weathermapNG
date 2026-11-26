@@ -714,25 +714,6 @@ function embedUrl(path) {
         const labelY = y - ((nodeType === 'server') ? 18 : 16) * shapeScale;
         ctx.fillText(node.label || node.id, x, labelY);
 
-        // Hide the traffic aggregate when the map is zoomed out past readability.
-        const secondaryLabels = (svgExport && typeof svgExport.showSecondaryLabels === 'function')
-            ? svgExport.showSecondaryLabels(userScale)
-            : userScale >= 0.6;
-        if (secondaryLabels) {
-            // Aggregate traffic indicator: node.current_value is sum_bps
-            // (in_bps + out_bps across attached links). The "Σ " prefix
-            // signals it's a total, not a single direction; the tooltip
-            // breaks down In/Out/Sum and shows the source.
-            if (node.current_value !== null && node.current_value !== undefined) {
-                ctx.font = '10px Arial';
-                ctx.fillStyle = '#666';
-                const value = humanBits(node.current_value);
-                if (value) {
-                    ctx.fillText('Σ ' + value, x, y + visualRadius + 15);
-                }
-            }
-        }
-
         // Alert badge (if any)
         if (node.alerts && node.alerts.count > 0) {
             const bx = x + visualRadius - 3;

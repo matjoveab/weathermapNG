@@ -27,7 +27,6 @@
     const MAX_NODE_SIZE = 40;
     const SHAPES = ['circle', 'square', 'diamond', 'triangle', 'cloud'];
     const VIA_STYLES = ['straight', 'angled', 'curved'];
-    const SECONDARY_LABEL_MIN_SCALE = 0.6;
     const PARTICLE_CAP = 1500;
     const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
@@ -64,13 +63,6 @@
     }
 
     // --- Shared pure helpers (LAN-273) ---
-
-    // Below this zoom the embed hides the node traffic total.
-    // Node labels stay visible; link labels are unaffected.
-    function showSecondaryLabels(userScale) {
-        const scale = finiteNumber(userScale, 1);
-        return scale >= SECONDARY_LABEL_MIN_SCALE;
-    }
 
     // Map-wide particle budget. The density multiplier shrinks as link count
     // grows, and perLinkCap keeps count * perLinkCap <= 1500 (the hard cap on
@@ -253,13 +245,6 @@
         });
     }
 
-    function trafficSum(node, liveData) {
-        const direct = finiteNumber(node.current_value, null);
-        if (direct !== null) return direct;
-        const live = nodeLive(node, liveData);
-        return finiteNumber(live.traffic && live.traffic.sum_bps, null);
-    }
-
     function isWarning(metrics, thresholds) {
         const warnAt = finiteNumber(Array.isArray(thresholds) ? thresholds[1] : null, 80);
         return ['cpu', 'mem'].some(key => finiteNumber(metrics && metrics[key], null) !== null
@@ -435,11 +420,6 @@
             parts.push(textElement(label, point.x, point.y - insets.top * scale - 6, 12, labelColor));
         }
 
-        if (options.labels === false) return;
-        const sum = trafficSum(node, liveData);
-        if (sum !== null && sum > 0) {
-            parts.push(textElement('Σ ' + humanRate(sum, options.scale), point.x, point.y + insets.bottom * scale + 15, 10, '#666666'));
-        }
     }
 
     function build(mapData, liveData, options) {
@@ -491,7 +471,6 @@
         deviceShape,
         sizeScale,
         shapeInsets,
-        showSecondaryLabels,
         particleBudget,
         densePoints,
     };

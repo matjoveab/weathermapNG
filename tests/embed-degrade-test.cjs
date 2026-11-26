@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { particleBudget, showSecondaryLabels } = require('../resources/js/svg-export.js');
+const { particleBudget } = require('../resources/js/svg-export.js');
 
 const root = path.join(__dirname, '..');
 const app = fs.readFileSync(path.join(root, 'resources/js/embed-app.js'), 'utf8');
@@ -198,13 +198,14 @@ assert.equal(elements.tooltip.style.display, 'block', 'show details immediately 
 interaction.linkGeoms[0].link = { id: 4, port_id_a: 4 };
 move(25, 10);
 runTimer();
-const hoveredNode = { id: 8, device_id: 8, label: 'Router', metrics: { cpu: 0, mem: 45.6 } };
+const hoveredNode = { id: 8, device_id: 8, label: 'Router', metrics: { cpu: 0, mem: 45.6 }, traffic: { in_bps: 10, out_bps: 20, sum_bps: 30 } };
 interaction.nodeGeoms.push({ x: 50, y: 50, r: 10, node: hoveredNode });
 move(50, 50);
 assert.equal(elements.tooltip.style.display, 'block', 'node tooltip shows immediately');
 assert.equal(elements['graph-popup'].style.display, 'none', 'node tooltip has no device graph');
 assert.match(elements['tooltip-content'].innerHTML, /CPU: 0%/);
 assert.match(elements['tooltip-content'].innerHTML, /MEM: 46%/);
+assert.match(elements['tooltip-content'].innerHTML, /Total \(In \+ Out\): 30/);
 assert.equal(timers.size, 0, 'node hover does not schedule a graph');
 images[3].onload();
 assert.equal(elements['graph-popup'].style.display, 'none', 'a previous link graph must not appear on the node');
@@ -244,17 +245,9 @@ assert.ok(particles.includes('particleSpeed'), 'user speed slider untouched');
 assert.ok(particles.includes('particleCount <= 0'), 'a zero allowance skips the link');
 assert.equal(count(particles, '.save()'), count(particles, '.restore()'), 'canvas state stays balanced');
 
-// --- LAN-273: zoom label degradation ---
-
-assert.equal(showSecondaryLabels(0.6), true);
-assert.equal(showSecondaryLabels(0.59), false);
+// Node names remain visible without drawing the traffic total.
 const node = functionBody(app, 'drawNode');
-assert.ok(node.includes('svgExport.showSecondaryLabels(userScale)'), 'drawNode uses the shared threshold helper');
-const guard = node.indexOf('if (secondaryLabels) {');
-assert.notEqual(guard, -1, 'secondary text is guarded');
-const labelAt = node.indexOf('ctx.fillText(node.label || node.id, x, labelY)');
-assert.ok(labelAt !== -1 && labelAt < guard, 'primary node labels stay outside the guard');
-assert.ok(node.indexOf("'Σ '") > guard, 'traffic aggregate hidden below the threshold');
+assert.ok(node.includes('ctx.fillText(node.label || node.id, x, labelY)'), 'primary node labels remain visible');
 assert.ok(!node.includes('node.metrics.cpu'), 'CPU/MEM text is not drawn on the map');
 assert.ok(node.includes('metaStyle.shape || getNodeType(node)'), 'meta.shape overrides the device shape');
 assert.ok(node.includes('metaStyle.label_color'), 'meta.label_color overrides the label color');
@@ -287,8 +280,10 @@ const editorCloudCtx = {
 };
 editorContext.traceNodeShape(editorCloudCtx, { x: 0, y: 0 }, 10, 'cloud');
 const embedCloud = [];
+const embedText = [];
 const embedCloudCtx = new Proxy({}, {
     get(target, name) {
+        if (name === 'fillText') return text => embedText.push(text);
         if (name === 'moveTo' || name === 'bezierCurveTo' || name === 'closePath') {
             return (...args) => embedCloud.push([name, ...args]);
         }
@@ -306,8 +301,9 @@ const embedCloudContext = {
 };
 vm.createContext(embedCloudContext);
 vm.runInContext(functionBody(app, 'drawNode'), embedCloudContext);
-embedCloudContext.drawNode({ id: 1, label: 'Internet', status: 'up', meta: { shape: 'cloud', size: 20 } });
+embedCloudContext.drawNode({ id: 1, label: 'Internet', status: 'up', current_value: 12345, meta: { shape: 'cloud', size: 20 } });
 assert.deepEqual(embedCloud, editorCloud, 'editor and embed use the same cloud outline');
+assert.deepEqual(embedText, ['Internet'], 'node traffic is not drawn under the name');
 assert.equal(embedCloudContext.nodeGeoms[0].r, 20, 'cloud hover area follows its size');
 const paths = [];
 const editorCanvas = {
@@ -340,7 +336,6 @@ assert.ok(app.includes("document.getElementById('export-svg')") && app.includes(
 
 assert.ok(/PNG\/SVG export/.test(docs) && /weathermap-<mapId>\.svg/.test(docs), 'docs document the PNG/SVG export');
 assert.ok(/1500/.test(docs), 'docs mention the particle cap');
-assert.ok(/0\.6/.test(docs), 'docs mention the label threshold');
 assert.ok(/metrics=0/.test(docs), 'docs mention metrics=0');
 
-console.log('PASS: particle budget, zoom label degradation, SVG export button and docs');
+console.log('PASS: particle budget, node labels, SVG export button and docs');
