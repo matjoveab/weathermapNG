@@ -135,7 +135,10 @@ the last ten minutes and uses the configured LibreNMS or WeathermapNG
 `weathermapng.rrd_base` must correspond to the daemon's base directory; RRDtool
 strips that local prefix before sending the path to the daemon. `metrics` values
 are `null` when the node has no device or metrics are disabled in config.
-`traffic.source` is `ports`, `device`, `demo`, or `none` (no traffic read). `alerts.nodes`
+Node traffic uses mapped link ports when present, including when their readings
+are zero or unavailable; device-wide aggregation is only used when no port is
+mapped to the node. `traffic.source` is `ports`, `device`, `demo`, or `none`
+(no traffic read). `alerts.nodes`
 holds an entry for every node backed by a device, with `count` and `severity`
 (`warning`, `critical`, or `severe`; `count: 0` when clear).
 `alerts.links` lists only links with port alerts, keyed by link ID, with

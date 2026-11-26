@@ -256,13 +256,14 @@ class NodeDataService
             return $this->generateDemoNodeTraffic($node);
         }
 
-        $traffic = $this->sumPortTraffic($node, $links);
+        $hasMappedPort = false;
+        $traffic = $this->sumPortTraffic($node, $links, $hasMappedPort);
 
-        if ($traffic['sum_bps'] === 0 && $node->device_id) {
+        if (!$hasMappedPort && $node->device_id) {
             $traffic = $this->deviceDataService->getDeviceTraffic((int) $node->device_id);
         }
 
-        if ($traffic['sum_bps'] === 0 && !$node->device_id && $node->label) {
+        if (!$hasMappedPort && !$node->device_id && $node->label) {
             $traffic = $this->deviceDataService->guessDeviceTraffic($node->label);
         }
 
@@ -319,18 +320,20 @@ class NodeDataService
         ];
     }
 
-    private function sumPortTraffic(Node $node, array $links): array
+    private function sumPortTraffic(Node $node, array $links, bool &$hasMappedPort): array
     {
         $inSum = 0;
         $outSum = 0;
 
         foreach ($links as $link) {
             if ($link->src_node_id == $node->id && $link->port_id_a) {
+                $hasMappedPort = true;
                 $portData = $this->portUtil->getPortData((int) $link->port_id_a);
                 $inSum += (int) ($portData['in'] ?? 0);
                 $outSum += (int) ($portData['out'] ?? 0);
             }
             if ($link->dst_node_id == $node->id && $link->port_id_b) {
+                $hasMappedPort = true;
                 $portData = $this->portUtil->getPortData((int) $link->port_id_b);
                 $inSum += (int) ($portData['out'] ?? 0);
                 $outSum += (int) ($portData['in'] ?? 0);

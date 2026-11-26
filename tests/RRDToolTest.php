@@ -146,6 +146,22 @@ class RRDToolTest extends TestCase
         $this->assertSame([], $method->invoke($this->rrdTool, "INOCTETS OUTOCTETS\n1750000600: nan U\n"));
     }
 
+    public function test_headers_containing_error_counters_are_not_treated_as_error_messages(): void
+    {
+        $output = "INOCTETS OUTOCTETS INERRORS OUTERRORS\n" .
+            "1750000000: 1.5e+02 2.5e+02 0 0\n" .
+            "1750000300: -nan -nan -nan -nan\n";
+        $method = new \ReflectionMethod($this->rrdTool, 'parseLastRow');
+
+        $this->assertSame([
+            'INOCTETS' => '1.5e+02',
+            'OUTOCTETS' => '2.5e+02',
+            'INERRORS' => '0',
+            'OUTERRORS' => '0',
+        ], $method->invoke($this->rrdTool, $output));
+        $this->assertSame([['timestamp' => 1750000000, 'value' => 250.0]], $this->parseOutput($output, 'traffic_out'));
+    }
+
     public function test_parses_locale_decimal_separator(): void
     {
         $output = "INOCTETS OUTOCTETS\n1750000000: 1,25e+02 2,50e+02\n";

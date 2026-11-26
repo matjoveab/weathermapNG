@@ -84,7 +84,7 @@ class RRDTool
                 continue;
             }
 
-            if (stripos($line, 'error') !== false || stripos($line, 'rrdtool') === 0) {
+            if (preg_match('/^error(?:\s|:|$)/i', $line) || stripos($line, 'rrdtool') === 0) {
                 continue;
             }
 
@@ -299,7 +299,7 @@ class RRDTool
                 continue;
             }
 
-            if (stripos($line, 'error') !== false || stripos($line, 'rrdtool') === 0) {
+            if (preg_match('/^error(?:\s|:|$)/i', $line) || stripos($line, 'rrdtool') === 0) {
                 continue;
             }
 
