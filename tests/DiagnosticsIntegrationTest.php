@@ -144,7 +144,7 @@ class DiagnosticsIntegrationTest extends TestCase
 
         $schema->create('ports', function (Blueprint $t) {
             $t->increments('port_id');
-            $t->integer('device_id');
+            $t->integer('device_id')->nullable();
             $t->integer('ifIndex')->nullable();
             $t->string('ifName')->nullable();
         });
@@ -262,6 +262,36 @@ class DiagnosticsIntegrationTest extends TestCase
     private function integrityReport(int $limit = 20): array
     {
         return (new MapService(new WebhookDispatcher()))->getDataIntegrityIssues($this->rrdService(), $limit);
+    }
+
+    public function test_rrd_resolution_handles_port_without_device_and_preloaded_rows(): void
+    {
+        $this->seedDevice(1, $this->hostname);
+        $this->seedPort(10, 1, 'GigabitEthernet0/1');
+        $this->createRrdFile(1, 'GigabitEthernet0/1');
+        \Illuminate\Support\Facades\DB::table('ports')->insert([
+            'port_id' => 11,
+            'device_id' => null,
+            'ifName' => 'orphan',
+        ]);
+
+        $service = $this->rrdService();
+        $service->preloadPortInfo([10, 11]);
+        $service->preloadDeviceInfo([1]);
+
+        $this->assertTrue($service->hasRrdFile(10));
+        $this->assertFalse($service->hasRrdFile(11));
+        $this->assertNull($service->getPortTraffic(11));
+        $this->assertNull($service->getPortTraffic(999));
+    }
+
+    public function test_rrd_row_conversion_reads_eloquent_model_attributes(): void
+    {
+        $method = new \ReflectionMethod(RrdDataService::class, 'rowToArray');
+        $model = new class extends Model {};
+        $model->forceFill(['device_id' => 1, 'port_id' => 10]);
+
+        $this->assertSame(['device_id' => 1, 'port_id' => 10], $method->invoke($this->rrdService(), $model));
     }
 
     public function test_detects_broken_port_missing_rrd_and_orphans(): void

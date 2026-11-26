@@ -94,6 +94,7 @@ class AutoDiscoveryTest extends TestCase
         $schema->create('devices', function ($t) {
             $t->increments('device_id');
             $t->string('hostname');
+            $t->string('sysName')->nullable();
             $t->string('os')->default('');
             $t->boolean('disabled')->default(0);
             $t->boolean('ignore')->default(0);
@@ -243,6 +244,47 @@ class AutoDiscoveryTest extends TestCase
         $link1030 = $pairByDevice['10-30'];
         $this->assertContains($link1030->port_id_a, [100, 300]);
         $this->assertContains($link1030->port_id_b, [100, 300]);
+    }
+
+    public function test_os_filter_requires_both_link_endpoints_even_for_existing_nodes(): void
+    {
+        $map = Map::forceCreate(['id' => 8, 'name' => 'filtered', 'options' => []]);
+        $this->seedDevice(10, 'router-a', 'timos');
+        $this->seedDevice(20, 'router-b', 'timos');
+        $this->seedDevice(30, 'switch', 'ios');
+        $this->seedPort(10, 100, 1);
+        $this->seedPort(20, 200, 1);
+        $this->seedPort(30, 300, 1);
+        Node::create(['map_id' => 8, 'label' => 'existing', 'x' => 0, 'y' => 0, 'device_id' => 30, 'meta' => []]);
+        $this->seedTopologyLink(10, 100, 20, 200);
+        $this->seedTopologyLink(10, 100, 30, 300);
+
+        $summary = $this->service->discoverAndSeedMap($map, $this->service->validateDiscoveryParams(['os' => ',timos']));
+
+        $this->assertSame(2, $summary['nodes_added']);
+        $this->assertSame(1, $summary['links_added']);
+        $link = Link::where('map_id', 8)->firstOrFail();
+        $this->assertSame([10, 20], [
+            (int) Node::find($link->src_node_id)->device_id,
+            (int) Node::find($link->dst_node_id)->device_id,
+        ]);
+    }
+
+    public function test_new_node_labels_prefer_sysname_and_fall_back_to_hostname(): void
+    {
+        $map = Map::forceCreate(['id' => 9, 'name' => 'labels', 'options' => []]);
+        $this->seedDevice(10, 'host-a', 'timos');
+        $this->seedDevice(20, 'host-b', 'timos');
+        $this->seedDevice(30, 'host-c', 'timos');
+        $this->capsule->getConnection()->table('devices')->where('device_id', 10)->update(['sysName' => 'router-a']);
+        $this->capsule->getConnection()->table('devices')->where('device_id', 20)->update(['sysName' => '']);
+
+        $this->service->discoverAndSeedMap($map, $this->service->validateDiscoveryParams(['os' => 'timos']));
+
+        $labels = Node::where('map_id', 9)->pluck('label', 'device_id')->toArray();
+        $this->assertSame('router-a', $labels[10]);
+        $this->assertSame('host-b', $labels[20]);
+        $this->assertSame('host-c', $labels[30]);
     }
 
     public function test_discover_deduplicates_by_device_pair(): void

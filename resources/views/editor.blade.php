@@ -258,7 +258,7 @@
             <i class="fas fa-redo"></i>
         </button>
         <div class="tool-divider"></div>
-        <button type="button" class="tool-btn" id="autodiscover-btn" onclick="autoDiscoverMap()" title="Auto-discover from LLDP/CDP" aria-label="Auto-discover nodes and links">
+        <button type="button" class="tool-btn" id="autodiscover-btn" onclick="openAutoDiscovery()" title="Auto-discover from LLDP/CDP" aria-label="Auto-discover nodes and links">
             <i class="fas fa-network-wired"></i>
         </button>
         <div class="toolbox-spacer"></div>
@@ -514,6 +514,27 @@
                 <button type="button" class="btn btn-outline-danger btn-sm btn-block" onclick="clearCanvas()" aria-label="Clear canvas">
                     <i class="fas fa-trash"></i> Clear Canvas
                 </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Auto-discovery Modal -->
+<div class="modal fade" id="autoDiscoveryModal" tabindex="-1" role="dialog" aria-labelledby="autoDiscoveryTitle" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="autoDiscoveryTitle">Auto-discovery</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <label for="autodiscover-os">OS filter</label>
+                <input type="text" id="autodiscover-os" class="form-control" value="timos" aria-describedby="autodiscover-os-help">
+                <small id="autodiscover-os-help" class="form-text text-muted">Comma-separated OS matches. Both link endpoints must match. Leave empty for all devices.</small>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="autoDiscoverMap()">Discover</button>
             </div>
         </div>
     </div>

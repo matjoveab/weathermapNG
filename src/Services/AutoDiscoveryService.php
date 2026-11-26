@@ -47,7 +47,7 @@ class AutoDiscoveryService
             $nodeMapping = $this->createMissingNodes($map, $devices, $existingNodes, $params['minDegree']);
             $nodesAdded = count($nodeMapping) - count($existingNodes);
 
-            $linkRows = $this->queryTopologyLinks($candidateIds);
+            $linkRows = $this->queryTopologyLinks($candidateIds, !empty($params['osFilter']));
 
             if (empty($linkRows)) {
                 Log::info("WeathermapNG: Auto-discovery found no LibreNMS topology links for map {$map->id}.");
@@ -72,7 +72,7 @@ class AutoDiscoveryService
     {
         return [
             'minDegree' => max(0, (int) ($params['min_degree'] ?? 0)),
-            'osFilter' => array_filter(array_map('trim', explode(',', trim((string) ($params['os'] ?? ''))))),
+            'osFilter' => array_values(array_filter(array_map('trim', explode(',', trim((string) ($params['os'] ?? '')))))),
         ];
     }
 
@@ -87,8 +87,8 @@ class AutoDiscoveryService
     private function buildDeviceQuery(array $osFilters): object
     {
         $baseQuery = class_exists('\\App\\Models\\Device')
-            ? \App\Models\Device::where('disabled', 0)->where('ignore', 0)->select('device_id', 'hostname', 'os')
-            : DB::table('devices')->where('disabled', 0)->where('ignore', 0)->select('device_id', 'hostname', 'os');
+            ? \App\Models\Device::where('disabled', 0)->where('ignore', 0)->select('device_id', 'hostname', 'sysName', 'os')
+            : DB::table('devices')->where('disabled', 0)->where('ignore', 0)->select('device_id', 'hostname', 'sysName', 'os');
 
         if (!empty($osFilters)) {
             $baseQuery->where(function ($query) use ($osFilters) {
@@ -127,7 +127,7 @@ class AutoDiscoveryService
 
             $node = Node::create([
                 'map_id' => $map->id,
-                'label' => $device['hostname'] ?? "Device {$deviceId}",
+                'label' => ($device['sysName'] ?? null) ?: (($device['hostname'] ?? null) ?: "Device {$deviceId}"),
                 'x' => $position['x'],
                 'y' => $position['y'],
                 'device_id' => $deviceId,
@@ -169,18 +169,23 @@ class AutoDiscoveryService
 
     /**
      * Pull LibreNMS topology links (LLDP/XDP/CDP) that touch any candidate
-     * device, on either end (local or remote).
+     * device. With an OS filter, both ends must be candidate devices.
      */
-    private function queryTopologyLinks(array $candidateIds): array
+    private function queryTopologyLinks(array $candidateIds, bool $requireBothCandidates): array
     {
         $query = class_exists('\\App\\Models\\Link')
             ? \App\Models\Link::whereIn('protocol', self::TOPOLOGY_PROTOCOLS)
             : DB::table('links')->whereIn('protocol', self::TOPOLOGY_PROTOCOLS);
 
-        $query->where(function ($q) use ($candidateIds) {
-            $q->whereIn('local_device_id', $candidateIds)
-                ->orWhereIn('remote_device_id', $candidateIds);
-        });
+        if ($requireBothCandidates) {
+            $query->whereIn('local_device_id', $candidateIds)
+                ->whereIn('remote_device_id', $candidateIds);
+        } else {
+            $query->where(function ($q) use ($candidateIds) {
+                $q->whereIn('local_device_id', $candidateIds)
+                    ->orWhereIn('remote_device_id', $candidateIds);
+            });
+        }
 
         $rows = $query->select(
             'local_device_id',

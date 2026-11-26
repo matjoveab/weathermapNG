@@ -35,7 +35,7 @@ class RrdDataService
                     ->get(['device_id', 'ifIndex', 'ifName', 'port_id'])->keyBy('port_id');
 
             foreach ($ids as $id) {
-                $this->portInfoCache[$id] = $rows->has($id) ? (array) $rows->get($id) : null;
+                $this->portInfoCache[$id] = $rows->has($id) ? $this->rowToArray($rows->get($id)) : null;
             }
         } catch (\Exception $e) {
             Log::debug('Failed to preload port info: ' . $e->getMessage());
@@ -52,12 +52,12 @@ class RrdDataService
         try {
             $rows = class_exists('\\App\\Models\\Device')
                 ? \App\Models\Device::whereIn('device_id', $ids)
-                    ->get(['hostname', 'sysName', 'rrd_path'])->keyBy('device_id')
+                    ->get(['device_id', 'hostname', 'sysName', 'rrd_path'])->keyBy('device_id')
                 : DB::table('devices')->whereIn('device_id', $ids)
-                    ->get(['hostname', 'sysName', 'rrd_path'])->keyBy('device_id');
+                    ->get(['device_id', 'hostname', 'sysName', 'rrd_path'])->keyBy('device_id');
 
             foreach ($ids as $id) {
-                $this->deviceInfoCache[$id] = $rows->has($id) ? (array) $rows->get($id) : null;
+                $this->deviceInfoCache[$id] = $rows->has($id) ? $this->rowToArray($rows->get($id)) : null;
             }
         } catch (\Exception $e) {
             Log::debug('Failed to preload device info: ' . $e->getMessage());
@@ -108,7 +108,7 @@ class RrdDataService
                 : DB::table('ports')->select('device_id', 'ifIndex', 'ifName', 'port_id')
                     ->where('port_id', $portId)->first();
 
-            return $this->portInfoCache[$portId] = $query ? (array) $query : null;
+            return $this->portInfoCache[$portId] = $query ? $this->rowToArray($query) : null;
         } catch (\Exception $e) {
             Log::debug("Failed to get port info for port {$portId}: " . $e->getMessage());
             return null;
@@ -118,7 +118,12 @@ class RrdDataService
     private function resolvePortRrdPath(array $port): ?string
     {
         $config = $this->rrdBase;
-        $device = $this->getDeviceInfo($port['device_id']);
+        if (empty($port['device_id'])) {
+            Log::debug('WeathermapNG: No device ID for port ' . ($port['port_id'] ?? 'unknown'));
+            return null;
+        }
+
+        $device = $this->getDeviceInfo((int) $port['device_id']);
 
         if (!$device) {
             return null;
@@ -167,11 +172,16 @@ class RrdDataService
                 : DB::table('devices')->select('hostname', 'sysName', 'rrd_path')
                     ->where('device_id', $deviceId)->first();
 
-            return $this->deviceInfoCache[$deviceId] = $device ? (array) $device : null;
+            return $this->deviceInfoCache[$deviceId] = $device ? $this->rowToArray($device) : null;
         } catch (\Exception $e) {
             Log::debug("Failed to get device info for device {$deviceId}: " . $e->getMessage());
             return null;
         }
+    }
+
+    private function rowToArray(object $row): array
+    {
+        return $row instanceof \Illuminate\Database\Eloquent\Model ? $row->toArray() : (array) $row;
     }
 
     private function fetchTrafficFromRrd(string $rrdPath): array

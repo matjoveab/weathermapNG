@@ -810,7 +810,7 @@ function saveMap() {
 // ========== Auto-Discovery ==========
 // Runs LLDP/CDP auto-discovery on the backend for an existing map and
 // reloads the map data so newly discovered nodes/links appear.
-function autoDiscoverMap() {
+function openAutoDiscovery() {
     if (!S.mapId) {
         WMNGToast.warning('Save the map first, then run auto-discovery.', { duration: 4000 });
         return;
@@ -824,6 +824,12 @@ function autoDiscoverMap() {
         return;
     }
 
+    $('#autoDiscoveryModal').modal('show');
+}
+
+function autoDiscoverMap() {
+    const os = document.getElementById('autodiscover-os').value.trim();
+    $('#autoDiscoveryModal').modal('hide');
     WMNGLoading.show('Running auto-discovery...');
     fetch(S.uris.map + '/' + S.mapId + '/autodiscover', {
         method: 'POST',
@@ -832,6 +838,7 @@ function autoDiscoverMap() {
             'Accept': 'application/json',
             'X-CSRF-TOKEN': getCsrfToken(),
         },
+        body: JSON.stringify({ os }),
     })
         .then(r => {
             if (!r.ok) {

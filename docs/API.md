@@ -221,6 +221,12 @@ multi-node selection.
 | `POST` | `/plugin/WeathermapNG/map/{map}/autodiscover` | Admin | Add devices and links from LibreNMS. |
 | `POST` | `/plugin/WeathermapNG/api/maps/{map}/save` | Admin | Save full editor state. |
 
+Auto-discovery accepts an optional `os` string of comma-separated partial OS
+matches and an optional `min_degree` (minimum number of active ports). With an
+OS filter, both link endpoints must match. An empty `os` includes all devices;
+the editor defaults to `timos`. New node labels use `sysName`, falling back to
+`hostname` when it is empty.
+
 Create request (`name` is required, `alpha_dash`, and unique in `wmng_maps`):
 
 ```json
