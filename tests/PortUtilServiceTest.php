@@ -8,13 +8,15 @@ use LibreNMS\Plugins\WeathermapNG\Services\RrdDataService;
 
 class PortUtilServiceTest extends TestCase
 {
-    private function createServiceWithMockRrd(array $portDataMap): PortUtilService
+    private function createServiceWithMockRrd(array $portDataMap, array $speeds = []): PortUtilService
     {
         $rrdService = $this->createMock(RrdDataService::class);
         $rrdService->method('getPortTraffic')
             ->willReturnCallback(function ($portId) use ($portDataMap) {
                 return $portDataMap[$portId] ?? null;
             });
+        $rrdService->method('getPortSpeed')
+            ->willReturnCallback(fn ($portId) => $speeds[$portId] ?? null);
 
         return new PortUtilService($rrdService);
     }
@@ -24,8 +26,8 @@ class PortUtilServiceTest extends TestCase
         $service = $this->createServiceWithMockRrd([]);
         $result = $service->linkUtilBits([]);
 
-        $this->assertEquals(0, $result['in_bps']);
-        $this->assertEquals(0, $result['out_bps']);
+        $this->assertNull($result['in_bps']);
+        $this->assertNull($result['out_bps']);
         $this->assertNull($result['pct']);
         $this->assertEquals('No ports configured', $result['err']);
     }
@@ -128,7 +130,7 @@ class PortUtilServiceTest extends TestCase
         $this->assertEquals(85.0, $result['pct']);
     }
 
-    public function test_port_with_no_rrd_data_returns_zero(): void
+    public function test_port_with_no_rrd_data_reports_unavailable(): void
     {
 
         $service = $this->createServiceWithMockRrd([
@@ -140,9 +142,36 @@ class PortUtilServiceTest extends TestCase
             'bandwidth_bps' => 1000000000,
         ]);
 
-        $this->assertEquals(0, $result['in_bps']);
-        $this->assertEquals(0, $result['out_bps']);
-        $this->assertEquals(0.0, $result['pct']);
+        $this->assertNull($result['in_bps']);
+        $this->assertNull($result['out_bps']);
+        $this->assertNull($result['pct']);
+        $this->assertSame('No RRD data available', $result['err']);
+    }
+
+    public function test_capacity_falls_back_to_port_speed_but_configured_value_takes_precedence(): void
+    {
+        $service = $this->createServiceWithMockRrd([
+            101 => ['in' => 500000000, 'out' => 0],
+            102 => ['in' => 0, 'out' => 500000000],
+        ], [101 => 1000000000, 102 => 10000000000]);
+
+        $result = $service->linkUtilBits(['port_id_a' => 101, 'port_id_b' => 102]);
+        $this->assertSame(1000000000, $result['bandwidth']);
+        $this->assertSame(50.0, $result['pct']);
+        $result = $service->linkUtilBits(['port_id_a' => 101, 'port_id_b' => 102, 'bandwidth_bps' => 2000000000]);
+        $this->assertSame(2000000000, $result['bandwidth']);
+        $this->assertSame(25.0, $result['pct']);
+    }
+
+    public function test_valid_zero_and_partial_data_are_not_treated_as_missing(): void
+    {
+        $service = $this->createServiceWithMockRrd([101 => ['in' => 0, 'out' => null]], [101 => 1000000000]);
+        $result = $service->linkUtilBits(['port_id_a' => 101]);
+
+        $this->assertSame(0, $result['in_bps']);
+        $this->assertNull($result['out_bps']);
+        $this->assertSame(0.0, $result['pct']);
+        $this->assertNull($result['err']);
     }
 
     /**
@@ -172,10 +201,10 @@ class PortUtilServiceTest extends TestCase
             $this->assertStringContainsString("'{$key}'", $content, "debug log must include '{$key}' counter");
         }
         // The public payload contract is unchanged: $result holds only the
-        // four contract keys (in_bps, out_bps, pct, err). The debug log's
+        // public traffic fields. The debug log's
         // port_a/port_b context keys are server-side only, never returned.
         $this->assertStringContainsString("\$result = [", $content);
-        $this->assertStringContainsString("'err' => null,", $content);
+        $this->assertStringContainsString("'err' => \$trafficValues ? null : 'No RRD data available'", $content);
     }
 
     /**

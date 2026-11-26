@@ -30,9 +30,9 @@ class RrdDataService
         try {
             $rows = class_exists('\\App\\Models\\Port')
                 ? \App\Models\Port::whereIn('port_id', $ids)
-                    ->get(['device_id', 'ifIndex', 'ifName', 'port_id'])->keyBy('port_id')
+                    ->get(['device_id', 'ifIndex', 'ifName', 'ifSpeed', 'port_id'])->keyBy('port_id')
                 : DB::table('ports')->whereIn('port_id', $ids)
-                    ->get(['device_id', 'ifIndex', 'ifName', 'port_id'])->keyBy('port_id');
+                    ->get(['device_id', 'ifIndex', 'ifName', 'ifSpeed', 'port_id'])->keyBy('port_id');
 
             foreach ($ids as $id) {
                 $this->portInfoCache[$id] = $rows->has($id) ? $this->rowToArray($rows->get($id)) : null;
@@ -52,9 +52,9 @@ class RrdDataService
         try {
             $rows = class_exists('\\App\\Models\\Device')
                 ? \App\Models\Device::whereIn('device_id', $ids)
-                    ->get(['device_id', 'hostname', 'sysName', 'rrd_path'])->keyBy('device_id')
+                    ->get(['device_id', 'hostname', 'sysName'])->keyBy('device_id')
                 : DB::table('devices')->whereIn('device_id', $ids)
-                    ->get(['device_id', 'hostname', 'sysName', 'rrd_path'])->keyBy('device_id');
+                    ->get(['device_id', 'hostname', 'sysName'])->keyBy('device_id');
 
             foreach ($ids as $id) {
                 $this->deviceInfoCache[$id] = $rows->has($id) ? $this->rowToArray($rows->get($id)) : null;
@@ -77,6 +77,14 @@ class RrdDataService
         }
 
         return $this->fetchTrafficFromRrd($rrdPath);
+    }
+
+    public function getPortSpeed(int $portId): ?int
+    {
+        $port = $this->getPortInfo($portId);
+        $speed = (int) ($port['ifSpeed'] ?? 0);
+
+        return $speed > 0 ? $speed : null;
     }
 
     /**
@@ -103,9 +111,9 @@ class RrdDataService
 
         try {
             $query = class_exists('\\App\\Models\\Port')
-                ? \App\Models\Port::select('device_id', 'ifIndex', 'ifName', 'port_id')
+                ? \App\Models\Port::select('device_id', 'ifIndex', 'ifName', 'ifSpeed', 'port_id')
                     ->where('port_id', $portId)->first()
-                : DB::table('ports')->select('device_id', 'ifIndex', 'ifName', 'port_id')
+                : DB::table('ports')->select('device_id', 'ifIndex', 'ifName', 'ifSpeed', 'port_id')
                     ->where('port_id', $portId)->first();
 
             return $this->portInfoCache[$portId] = $query ? $this->rowToArray($query) : null;
@@ -140,11 +148,10 @@ class RrdDataService
         // Sanitize ifName for filesystem (LibreNMS replaces / : and spaces with -)
         $sanitizedIfName = preg_replace('/[\/\s:]+/', '-', $ifName);
 
-        // Try different RRD path patterns in order of likelihood
-        // LibreNMS standard is: port-{ifName_sanitized}.rrd
+        // LibreNMS uses port-id files; retain older path patterns as fallbacks.
         $patterns = [
-            "{$config}/{$hostname}/port-{$sanitizedIfName}.rrd",  // LibreNMS standard
-            "{$config}/{$hostname}/port-id{$port['port_id']}.rrd", // Fallback by port_id
+            "{$config}/{$hostname}/port-id{$port['port_id']}.rrd",
+            "{$config}/{$hostname}/port-{$sanitizedIfName}.rrd",
             "{$config}/{$hostname}/port-{$ifIndex}.rrd",           // Legacy by ifIndex
             "{$config}/{$hostname}/port_{$ifIndex}.rrd",           // Alt legacy format
         ];
@@ -167,9 +174,9 @@ class RrdDataService
 
         try {
             $device = class_exists('\\App\\Models\\Device')
-                ? \App\Models\Device::select('hostname', 'sysName', 'rrd_path')
+                ? \App\Models\Device::select('hostname', 'sysName')
                     ->where('device_id', $deviceId)->first()
-                : DB::table('devices')->select('hostname', 'sysName', 'rrd_path')
+                : DB::table('devices')->select('hostname', 'sysName')
                     ->where('device_id', $deviceId)->first();
 
             return $this->deviceInfoCache[$deviceId] = $device ? $this->rowToArray($device) : null;
@@ -184,18 +191,23 @@ class RrdDataService
         return $row instanceof \Illuminate\Database\Eloquent\Model ? $row->toArray() : (array) $row;
     }
 
-    private function fetchTrafficFromRrd(string $rrdPath): array
+    private function fetchTrafficFromRrd(string $rrdPath): ?array
     {
         try {
             $values = $this->rrdTool->getLastValues($rrdPath);
 
+            if (!isset($values['traffic_in']) && !isset($values['traffic_out'])) {
+                Log::warning("WeathermapNG: No recent traffic values in RRD {$rrdPath}");
+                return null;
+            }
+
             return [
-                'in' => (int) ($values['traffic_in'] ?? 0),
-                'out' => (int) ($values['traffic_out'] ?? 0),
+                'in' => isset($values['traffic_in']) ? (int) round($values['traffic_in'] * 8) : null,
+                'out' => isset($values['traffic_out']) ? (int) round($values['traffic_out'] * 8) : null,
             ];
         } catch (\Exception $e) {
             Log::error("Failed to fetch traffic from RRD {$rrdPath}: " . $e->getMessage());
-            return ['in' => 0, 'out' => 0];
+            return null;
         }
     }
 }

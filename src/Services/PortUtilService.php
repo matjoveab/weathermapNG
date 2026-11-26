@@ -33,30 +33,42 @@ class PortUtilService
 
         if (!$portA && !$portB) {
             return [
-                'in_bps' => 0,
-                'out_bps' => 0,
+                'in_bps' => null,
+                'out_bps' => null,
                 'pct' => null,
                 'err' => 'No ports configured',
             ];
         }
 
-        $dataA = $portA ? $this->getPortData($portA) : ['in' => 0, 'out' => 0];
-        $dataB = $portB ? $this->getPortData($portB) : ['in' => 0, 'out' => 0];
+        if (!$bandwidth || $bandwidth <= 0) {
+            $speeds = array_filter([
+                $portA ? $this->rrdService->getPortSpeed((int) $portA) : null,
+                $portB ? $this->rrdService->getPortSpeed((int) $portB) : null,
+            ]);
+            $bandwidth = $speeds ? min($speeds) : null;
+        }
 
-        $inBps = max($dataA['in'], $dataB['out']);
-        $outBps = max($dataA['out'], $dataB['in']);
+        $dataA = $portA ? $this->getPortData((int) $portA) : null;
+        $dataB = $portB ? $this->getPortData((int) $portB) : null;
+
+        $inValues = array_filter([$dataA['in'] ?? null, $dataB['out'] ?? null], fn ($value) => $value !== null);
+        $outValues = array_filter([$dataA['out'] ?? null, $dataB['in'] ?? null], fn ($value) => $value !== null);
+        $inBps = $inValues ? max($inValues) : null;
+        $outBps = $outValues ? max($outValues) : null;
 
         $utilization = null;
-        if ($bandwidth && $bandwidth > 0) {
+        $trafficValues = array_filter([$inBps, $outBps], fn ($value) => $value !== null);
+        if ($bandwidth && $trafficValues) {
             // Use max for full-duplex links (both directions can saturate independently)
-            $utilization = round(max($inBps, $outBps) / $bandwidth * 100, 2);
+            $utilization = round(max($trafficValues) / $bandwidth * 100, 2);
         }
 
         $result = [
             'in_bps' => $inBps,
             'out_bps' => $outBps,
             'pct' => $utilization,
-            'err' => null,
+            'bandwidth' => $bandwidth,
+            'err' => $trafficValues ? null : 'No RRD data available',
         ];
 
         // Debug-gated server log only (never the live/SSE payload): the four
@@ -68,10 +80,10 @@ class PortUtilService
             Log::debug('WeathermapNG linkUtilBits', [
                 'port_a' => $portA,
                 'port_b' => $portB,
-                'a_in' => (int) $dataA['in'],
-                'a_out' => (int) $dataA['out'],
-                'b_in' => (int) $dataB['in'],
-                'b_out' => (int) $dataB['out'],
+                'a_in' => $dataA['in'] ?? null,
+                'a_out' => $dataA['out'] ?? null,
+                'b_in' => $dataB['in'] ?? null,
+                'b_out' => $dataB['out'] ?? null,
                 'in_bps' => $inBps,
                 'out_bps' => $outBps,
             ]);
@@ -80,10 +92,10 @@ class PortUtilService
         return $result;
     }
 
-    public function getPortData(int $portId): array
+    public function getPortData(int $portId): ?array
     {
-        // Use distinct cache key to avoid collision with DevicePortLookup
-        $cacheKey = "weathermapng.port.traffic.{$portId}";
+        // Avoid reusing cached values from the previous octets/s implementation.
+        $cacheKey = "weathermapng.port.traffic.v2.{$portId}";
         $cacheTtl = config('weathermapng.cache_ttl', 300);
 
         if (!class_exists(Cache::class)) {
@@ -97,7 +109,7 @@ class PortUtilService
 
     public function deviceAggregateBits(int $deviceId): array
     {
-        $cacheKey = "weathermapng.device.{$deviceId}.aggregate";
+        $cacheKey = "weathermapng.device.{$deviceId}.aggregate.v2";
         $cacheTtl = config('weathermapng.cache_ttl', 300);
 
         if (!class_exists(Cache::class)) {
@@ -109,7 +121,7 @@ class PortUtilService
         });
     }
 
-    private function fetchPortData(int $portId): array
+    private function fetchPortData(int $portId): ?array
     {
         // RRD is the single source of truth
         $rrdData = $this->rrdService->getPortTraffic($portId);
@@ -119,7 +131,7 @@ class PortUtilService
         }
 
         Log::warning("WeathermapNG: No RRD data for port {$portId}");
-        return ['in' => 0, 'out' => 0];
+        return null;
     }
 
     private function fetchDeviceAggregate(int $deviceId): array

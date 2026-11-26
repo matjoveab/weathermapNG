@@ -82,6 +82,10 @@ const demoLive = { links: { 7: { in_bps: 4e8, out_bps: 3e8, pct: 70 } } };
 assert.ok(build(demoLink, demoLive).includes('>70%</text>'), 'percent label needs no stored bandwidth');
 const demoRate = build(demoLink, demoLive, { metric: 'in' });
 assert.ok(demoRate.includes('>400.00 Mb/s</text>'), 'rate label comes from live payload');
+const zeroLive = { links: { 7: { in_bps: 0, out_bps: 0, pct: 0, bandwidth: 1e9 } } };
+assert.ok(build(demoLink, zeroLive).includes('>0%</text>'), 'real zero utilization is displayed');
+const missingLive = { links: { 7: { in_bps: null, out_bps: null, pct: null, bandwidth: 1e9 } } };
+assert.equal(build(demoLink, missingLive).includes('>0%</text>'), false, 'missing traffic is not shown as zero');
 
 // Utilization colours the stroke when the link has no explicit style colour.
 const utilSvg = build(demoLink, { links: { 7: { in_bps: 9e8, out_bps: 1e8, pct: 90 } } });
@@ -100,10 +104,10 @@ const chordMid = { x: (66 + 645) / 2, y: (753 + 30) / 2 };
 assert.ok(Math.hypot(Number(curveText[1]) - chordMid.x, Number(curveText[2]) - chordMid.y) > 20,
     `label sits on the curve, not the chord (got ${curveText[1]},${curveText[2]})`);
 
-// Curved links render bezier commands and fall back to the configured default color.
+// Curved links render bezier commands and use the normal utilization color.
 const curved = svg.match(/<path d="M 300 400 [^"]*C [^"]*"[^>]*\/>/);
 assert.ok(curved, 'curved via_style samples into C commands');
-assert.ok(curved[0].includes('stroke="#2468ac"'), 'invalid style color falls back to configured default');
+assert.ok(curved[0].includes('stroke="#28a745"'), 'zero utilization uses the normal color');
 
 // Node shapes and colors: device rules, status colors, meta overrides.
 assert.ok(svg.includes('<g transform="translate(10 20)"><polygon points="0,-10 10,0 0,10 -10,0" fill="#28a745"'), 'router diamond uses node_up');

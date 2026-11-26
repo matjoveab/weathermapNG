@@ -10,6 +10,7 @@ use Illuminate\Database\Connectors\ConnectionFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use LibreNMS\Plugins\WeathermapNG\Services\MapService;
+use LibreNMS\Plugins\WeathermapNG\Services\PortUtilService;
 use LibreNMS\Plugins\WeathermapNG\Services\RrdDataService;
 use LibreNMS\Plugins\WeathermapNG\RRD\RRDTool;
 
@@ -139,7 +140,6 @@ class DiagnosticsIntegrationTest extends TestCase
             $t->increments('device_id');
             $t->string('hostname');
             $t->string('sysName')->nullable();
-            $t->string('rrd_path')->nullable();
         });
 
         $schema->create('ports', function (Blueprint $t) {
@@ -147,6 +147,7 @@ class DiagnosticsIntegrationTest extends TestCase
             $t->integer('device_id')->nullable();
             $t->integer('ifIndex')->nullable();
             $t->string('ifName')->nullable();
+            $t->bigInteger('ifSpeed')->nullable();
         });
 
         // wmng tables (no FKs so orphan rows can be inserted).
@@ -292,6 +293,60 @@ class DiagnosticsIntegrationTest extends TestCase
         $model->forceFill(['device_id' => 1, 'port_id' => 10]);
 
         $this->assertSame(['device_id' => 1, 'port_id' => 10], $method->invoke($this->rrdService(), $model));
+    }
+
+    public function test_rrd_traffic_uses_librenms_port_file_and_converts_octets_to_bits(): void
+    {
+        $this->seedDevice(1, $this->hostname);
+        $this->seedPort(10, 1, 'GigabitEthernet0/1');
+        \Illuminate\Support\Facades\DB::table('ports')->where('port_id', 10)->update(['ifSpeed' => 1000000000]);
+        $this->createRrdFile(1, 'GigabitEthernet0/1');
+        $path = $this->rrdDir . '/' . $this->hostname . '/port-id10.rrd';
+        file_put_contents($path, '');
+
+        $tool = $this->createMock(RRDTool::class);
+        $tool->expects($this->once())->method('getLastValues')->with($path)
+            ->willReturn(['traffic_in' => 12500000.5, 'traffic_out' => 25000000.0]);
+        $service = new RrdDataService($tool, $this->rrdDir);
+        $service->preloadPortInfo([10]);
+        $service->preloadDeviceInfo([1]);
+
+        $this->assertSame(1000000000, $service->getPortSpeed(10));
+        $this->assertSame(['in' => 100000004, 'out' => 200000000], $service->getPortTraffic(10));
+    }
+
+    public function test_rrd_traffic_reports_missing_values_without_fabricating_zero(): void
+    {
+        $this->seedDevice(1, $this->hostname);
+        $this->seedPort(10, 1, 'eth0');
+        $this->createRrdFile(1, 'eth0');
+        $tool = $this->createMock(RRDTool::class);
+        $tool->method('getLastValues')->willReturnOnConsecutiveCalls([], ['traffic_in' => 0.0]);
+        $service = new RrdDataService($tool, $this->rrdDir);
+
+        $this->assertNull($service->getPortTraffic(10));
+        $this->assertSame(['in' => 0, 'out' => null], $service->getPortTraffic(10));
+    }
+
+    public function test_link_utilization_uses_rrd_traffic_and_port_capacity(): void
+    {
+        $this->seedDevice(1, $this->hostname);
+        $this->seedPort(10, 1, 'eth0');
+        \Illuminate\Support\Facades\DB::table('ports')->where('port_id', 10)->update(['ifSpeed' => 1000000000]);
+        $this->createRrdFile(1, 'eth0');
+        $tool = $this->createMock(RRDTool::class);
+        $tool->method('getLastValues')->willReturn(['traffic_in' => 62500000.0, 'traffic_out' => 25000000.0]);
+        $rrd = new RrdDataService($tool, $this->rrdDir);
+        $service = new PortUtilService($rrd);
+        $service->preloadForPorts([10], [1]);
+
+        $this->assertSame([
+            'in_bps' => 500000000,
+            'out_bps' => 200000000,
+            'pct' => 50.0,
+            'bandwidth' => 1000000000,
+            'err' => null,
+        ], $service->linkUtilBits(['port_id_a' => 10, 'bandwidth_bps' => null]));
     }
 
     public function test_detects_broken_port_missing_rrd_and_orphans(): void

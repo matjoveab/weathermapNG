@@ -4,7 +4,7 @@
 namespace LibreNMS\Plugins\WeathermapNG\RRD;
 
 use Symfony\Component\Process\Process;
-use Symfony\Component\Process\Exception\ProcessFailedException;
+use Illuminate\Support\Facades\Log;
 
 class RRDTool
 {
@@ -59,7 +59,7 @@ class RRDTool
             (string)$end,
         ];
 
-        $process = new Process($command);
+        $process = new Process($this->withRrdcached($command));
         $process->run();
 
         if (!$process->isSuccessful()) {
@@ -181,7 +181,7 @@ class RRDTool
      */
     public function getLastValues($rrdPath): array
     {
-        $row = $this->fetchLastRow($rrdPath, '5m');
+        $row = $this->fetchLastRow($rrdPath, '10m');
 
         if (empty($row)) {
             return [];
@@ -225,18 +225,36 @@ class RRDTool
             (string)$end,
         ];
 
-        $process = new Process($command);
+        $process = new Process($this->withRrdcached($command));
         $process->run();
 
         if (!$process->isSuccessful()) {
+            Log::warning('WeathermapNG: rrdtool fetch failed', [
+                'path' => $rrdPath,
+                'error' => $process->getErrorOutput(),
+            ]);
             return [];
         }
 
         return $this->parseLastRow($process->getOutput());
     }
 
+    private function withRrdcached(array $command): array
+    {
+        $daemon = config('weathermapng.rrdcached.socket');
+        if (!$daemon && class_exists(\App\Facades\LibrenmsConfig::class)) {
+            $daemon = \App\Facades\LibrenmsConfig::get('rrdcached');
+        }
+        if ($daemon) {
+            $command[] = '--daemon';
+            $command[] = $daemon;
+        }
+
+        return $command;
+    }
+
     /**
-     * Parse rrdtool fetch output and return the last valid data row keyed by header.
+     * Parse rrdtool fetch output and return the latest valid value per header.
      *
      * @return array<string, string|null>
      */
@@ -284,11 +302,12 @@ class RRDTool
                 }
 
                 $valueArray = preg_split('/\s+/', $values);
-                $row = [];
                 foreach ($headers as $i => $name) {
-                    $row[$name] = isset($valueArray[$i]) ? trim($valueArray[$i]) : null;
+                    $value = isset($valueArray[$i]) ? trim($valueArray[$i]) : null;
+                    if ($this->isValidValue($value)) {
+                        $lastRow[$name] = $value;
+                    }
                 }
-                $lastRow = $row;
             }
         }
 

@@ -102,6 +102,7 @@ keeps idle proxies open.
       "in_bps": 52428800,
       "out_bps": 104857600,
       "pct": 10.49,
+      "bandwidth": 1000000000,
       "err": null
     }
   },
@@ -124,8 +125,13 @@ keeps idle proxies open.
 }
 ```
 
-`links` and `nodes` are keyed by node/link ID. `pct` is `null` when the link has
-no bandwidth or no port data; `metrics` values are `null` when the node has no
+`links` and `nodes` are keyed by node/link ID. Link traffic rates are in bits
+per second and are `null` when unavailable. `bandwidth` is the configured link
+capacity, or the lowest positive LibreNMS port `ifSpeed` when no capacity is
+configured. `pct` is `null` when capacity or traffic is unavailable; `err`
+reports unavailable port data. RRD traffic uses the latest valid samples within
+the last ten minutes and uses the configured LibreNMS or WeathermapNG
+`rrdcached` socket when present. `metrics` values are `null` when the node has no
 device or metrics are disabled in config. `traffic.source` is `ports`, `device`,
 `demo`, or `none` (no traffic read). `alerts.nodes`
 holds an entry for every node backed by a device, with `count` and `severity`

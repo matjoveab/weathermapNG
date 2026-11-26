@@ -136,4 +136,31 @@ class RRDToolTest extends TestCase
         $this->assertSame('1500', $row['traffic_in']);
         $this->assertSame('2500', $row['traffic_out']);
     }
+
+    public function test_last_row_parser_skips_unknown_samples_per_direction(): void
+    {
+        $output = "INOCTETS OUTOCTETS\n" .
+            "1750000000: 125 250\n" .
+            "1750000300: 0 nan\n" .
+            "1750000600: -nan U\n";
+        $method = new \ReflectionMethod($this->rrdTool, 'parseLastRow');
+
+        $this->assertSame(['INOCTETS' => '0', 'OUTOCTETS' => '250'], $method->invoke($this->rrdTool, $output));
+        $this->assertSame([], $method->invoke($this->rrdTool, "INOCTETS OUTOCTETS\n1750000600: nan U\n"));
+    }
+
+    public function test_rrdcached_socket_is_passed_to_fetch_command(): void
+    {
+        $method = new \ReflectionMethod($this->rrdTool, 'withRrdcached');
+        $previous = config('weathermapng.rrdcached.socket');
+        config(['weathermapng.rrdcached.socket' => 'unix:/run/rrdcached.sock']);
+        try {
+            $this->assertSame(
+                ['rrdtool', 'fetch', '--daemon', 'unix:/run/rrdcached.sock'],
+                $method->invoke($this->rrdTool, ['rrdtool', 'fetch'])
+            );
+        } finally {
+            config(['weathermapng.rrdcached.socket' => $previous]);
+        }
+    }
 }

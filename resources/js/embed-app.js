@@ -927,7 +927,7 @@ function embedUrl(path) {
         }
         // Dash-mode line and particles are drawn on the overlay by drawLinkDynamic.
         // Link utilization label
-        if (metric !== null && metric !== undefined) {
+        if (metric !== null && metric !== undefined && (currentMetric !== 'percent' || pct !== null)) {
             const showLabel = (currentMetric === 'percent')
                 ? WMNG_CONFIG.show_percentages !== false
                 : WMNG_CONFIG.show_bandwidth !== false;
@@ -1253,12 +1253,12 @@ function embedUrl(path) {
         if (currentMetric === 'sum') {
             const a = (typeof live.in_bps === 'number') ? live.in_bps : 0;
             const b = (typeof live.out_bps === 'number') ? live.out_bps : 0;
-            return (a + b) || null;
+            return (typeof live.in_bps === 'number' || typeof live.out_bps === 'number') ? a + b : null;
         }
         // percent - return the max of in/out bps for calculation
         const inBps = (typeof live.in_bps === 'number') ? live.in_bps : 0;
         const outBps = (typeof live.out_bps === 'number') ? live.out_bps : 0;
-        return Math.max(inBps, outBps) || null;
+        return (typeof live.in_bps === 'number' || typeof live.out_bps === 'number') ? Math.max(inBps, outBps) : null;
     }
 
     function getLinkPct(link, metricBps) {
@@ -1268,7 +1268,7 @@ function embedUrl(path) {
 
         // Otherwise calculate from bps and bandwidth
         if (typeof metricBps === 'number') {
-            const bw = link.bandwidth_bps || link.bandwidth || null;
+            const bw = link.bandwidth_bps || link.bandwidth || live.bandwidth || null;
             if (bw) return Math.max(0, Math.min(100, (metricBps / bw) * 100));
             return null;
         }
@@ -1653,9 +1653,9 @@ function embedUrl(path) {
 
     // Hover tooltip for link bandwidth
     function storeLinkGeom(link, x1, y1, x2, y2, pct, pathPoints) {
-        const inBps = link.live?.in_bps ?? 0;
-        const outBps = link.live?.out_bps ?? 0;
-        const bandwidth = link.bandwidth_bps || link.bandwidth || null;
+        const inBps = link.live?.in_bps ?? null;
+        const outBps = link.live?.out_bps ?? null;
+        const bandwidth = link.bandwidth_bps || link.bandwidth || link.live?.bandwidth || null;
         const points = pathPoints || [{x:x1,y:y1},{x:x2,y:y2}];
         linkGeoms.push({x1,y1,x2,y2,pct,inBps,outBps,bandwidth,link,points});
     }
@@ -1680,6 +1680,7 @@ function embedUrl(path) {
     }
 
     function humanBits(v) {
+        if (v === null || v === undefined) return 'N/A';
         if (scale === 'bytes') {
             if (v >= 8e9) return (v/8e9).toFixed(2) + ' GB/s';
             if (v >= 8e6) return (v/8e6).toFixed(2) + ' MB/s';
@@ -1834,10 +1835,13 @@ function embedUrl(path) {
             tooltip.style.left = (e.pageX + 10) + 'px';
             tooltip.style.top = (e.pageY + 10) + 'px';
             const pctVal = best.pct !== null ? Math.round(best.pct) + '%' : 'N/A';
-            const bwLine = best.bandwidth ? `<br><span style="opacity:0.75;">Capacity: ${humanBits(best.bandwidth)}</span>` : '';
+            const bwLine = best.bandwidth
+                ? `<br><span style="opacity:0.75;">Capacity: ${humanBits(best.bandwidth)}</span>`
+                : '<br><span style="opacity:0.75;">Capacity unavailable</span>';
+            const errorLine = best.link?.live?.err ? `<br><span style="opacity:0.75;">${escapeHtml(best.link.live.err)}</span>` : '';
             tooltip.innerHTML = `<b>Utilization: ${pctVal}</b><br>` +
                 `<span style="color:#40ff40;">▼</span> In: ${humanBits(best.inBps)}<br>` +
-                `<span style="color:#40a0ff;">▲</span> Out: ${humanBits(best.outBps)}` + bwLine +
+                `<span style="color:#40a0ff;">▲</span> Out: ${humanBits(best.outBps)}` + bwLine + errorLine +
                 (best.link && best.link.alerts && best.link.alerts.count > 0
                   ? `<br><span style="color:#ffc107;">⚠ ${best.link.alerts.count} alert${best.link.alerts.count > 1 ? 's' : ''} (${best.link.alerts.severity || 'warning'})</span>`
                   : '');

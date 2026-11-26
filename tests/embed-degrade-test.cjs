@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const { particleBudget, showSecondaryLabels } = require('../resources/js/svg-export.js');
 
 const root = path.join(__dirname, '..');
@@ -17,6 +18,21 @@ function functionBody(source, name) {
 }
 
 const count = (haystack, needle) => haystack.split(needle).length - 1;
+
+// Real zero traffic remains distinct from missing data in the map tooltip.
+const context = { currentMetric: 'percent', scale: 'bits' };
+vm.createContext(context);
+vm.runInContext(functionBody(app, 'getLinkMetric') + functionBody(app, 'getLinkPct') + functionBody(app, 'humanBits'), context);
+const emptyLink = { live: { in_bps: null, out_bps: null, pct: null, bandwidth: 1e9 } };
+assert.equal(context.getLinkMetric(emptyLink), null);
+assert.equal(context.getLinkPct(emptyLink, null), null);
+assert.equal(context.humanBits(null), 'N/A');
+const idleLink = { live: { in_bps: 0, out_bps: 0, pct: 0, bandwidth: 1e9 } };
+assert.equal(context.getLinkMetric(idleLink), 0);
+assert.equal(context.getLinkPct(idleLink, 0), 0);
+assert.equal(context.humanBits(0), '0 b/s');
+const activeLink = { live: { in_bps: 5e8, out_bps: 2e8, pct: null, bandwidth: 1e9 } };
+assert.equal(context.getLinkPct(activeLink, context.getLinkMetric(activeLink)), 50);
 
 // --- LAN-273: particle budget math ---
 

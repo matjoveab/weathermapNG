@@ -241,12 +241,10 @@
         return attached ? Object.assign({}, entry, attached) : Object.assign({}, entry);
     }
 
-    // A live entry that is all zeros (no ports, no traffic) is treated as no
-    // value so exported links only carry labels backed by real traffic data.
     function hasLiveValue(live) {
         return ['in_bps', 'out_bps', 'pct'].some(key => {
             const value = finiteNumber(live[key], null);
-            return value !== null && value > 0;
+            return value !== null;
         });
     }
 
@@ -365,11 +363,13 @@
                 : (link.bandwidth !== undefined && link.bandwidth !== null ? link.bandwidth : live.bandwidth),
             null
         );
-        const inBps = finiteNumber(live.in_bps, 0) || 0;
-        const outBps = finiteNumber(live.out_bps, 0) || 0;
+        const inBps = finiteNumber(live.in_bps, null);
+        const outBps = finiteNumber(live.out_bps, null);
+        const hasTraffic = inBps !== null || outBps !== null;
+        const maxBps = hasTraffic ? Math.max(inBps ?? 0, outBps ?? 0) : null;
         const presetPct = finiteNumber(live.pct, null);
         const pct = presetPct !== null ? presetPct
-            : ((Math.max(inBps, outBps) && bandwidth) ? (Math.max(inBps, outBps) / bandwidth) * 100 : null);
+            : ((maxBps !== null && bandwidth) ? (maxBps / bandwidth) * 100 : null);
         const configured = hexColor(options.colors && options.colors.link_normal, DEFAULT_LINK_COLOR);
         const thresholds = Array.isArray(options.thresholds) ? options.thresholds : [50, 80, 95];
         const utilColor = (() => {
@@ -394,8 +394,8 @@
         const metric = options.metric || 'percent';
         const metricBps = metric === 'in' ? inBps
             : metric === 'out' ? outBps
-            : metric === 'sum' ? ((inBps + outBps) || null)
-            : (Math.max(inBps, outBps) || null);
+            : metric === 'sum' ? (hasTraffic ? (inBps ?? 0) + (outBps ?? 0) : null)
+            : maxBps;
 
         let label = null;
         if (metric === 'percent') {
@@ -404,7 +404,7 @@
             label = Math.round(Math.max(0, Math.min(100, pct))) + '%';
         } else {
             if (options.show_bandwidth === false) return;
-            if (metricBps === null || metricBps <= 0) return;
+            if (metricBps === null) return;
             label = humanRate(metricBps, options.scale);
         }
         if (!label) return;
