@@ -34,6 +34,42 @@ assert.equal(context.humanBits(0), '0 b/s');
 const activeLink = { live: { in_bps: 5e8, out_bps: 2e8, pct: null, bandwidth: 1e9 } };
 assert.equal(context.getLinkPct(activeLink, context.getLinkMetric(activeLink)), 50);
 
+// Kiosk fits the whole map into the viewport, capped at twice its native size.
+const fitContext = {
+    mapData: { width: 800, height: 600, nodes: [], links: [] },
+    canvas: { width: 1920, height: 1080 },
+    ctx: { clearRect() {}, fillRect() {}, save() {}, restore() {}, translate() {}, scale() {} },
+    bgImg: null,
+    nodeGeoms: [], linkGeoms: [],
+    WMNG_CONFIG: { kioskEnabled: true },
+    userScale: 1, userOffsetX: 0, userOffsetY: 0,
+    worldViewRect: () => ({}), renderOverlay() {}, updateStatus() {}, drawMinimap() {},
+};
+vm.createContext(fitContext);
+vm.runInContext(functionBody(app, 'renderMap'), fitContext);
+fitContext.renderMap();
+assert.equal(fitContext.viewScale, 1.8);
+assert.equal(fitContext.viewOffsetX, 240);
+assert.equal(fitContext.viewOffsetY, 0);
+fitContext.canvas = { width: 3840, height: 2160 };
+fitContext.renderMap();
+assert.equal(fitContext.viewScale, 2, 'upscaling is capped');
+assert.equal(fitContext.viewOffsetX, 1120);
+assert.equal(fitContext.viewOffsetY, 480);
+fitContext.canvas = { width: 400, height: 300 };
+fitContext.renderMap();
+assert.equal(fitContext.viewScale, 0.5, 'large maps still fit smaller screens');
+fitContext.canvas = { width: 1920, height: 1080 };
+fitContext.WMNG_CONFIG.kioskEnabled = false;
+fitContext.renderMap();
+assert.equal(fitContext.viewScale, 1, 'normal view does not upscale');
+fitContext.WMNG_CONFIG.kioskEnabled = true;
+fitContext.userScale = 1.2;
+fitContext.userOffsetX = 25;
+fitContext.renderMap();
+assert.equal(fitContext.viewScale, 1.8 * 1.2, 'manual zoom remains effective');
+assert.equal(fitContext.viewOffsetX, 265, 'manual pan remains effective');
+
 // Traffic details and the graph occupy one popup, which follows the pointer
 // and stays within the viewport when the pointer is near an edge.
 assert.match(view, /id="tooltip"[^>]*>[\s\S]*?id="tooltip-content"[\s\S]*?id="graph-popup"/);

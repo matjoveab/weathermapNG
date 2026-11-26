@@ -331,7 +331,7 @@ function embedUrl(path) {
         const mapHeight = mapData?.height || (mapData?.metadata && mapData.metadata.height) || 600;
         const scaleX = canvas.width / mapWidth;
         const scaleY = canvas.height / mapHeight;
-        baseScale = Math.min(scaleX, scaleY, 1); // Don't scale up
+        baseScale = Math.min(scaleX, scaleY, WMNG_CONFIG.kioskEnabled ? 2 : 1);
 
         // Center the map (base)
         baseOffsetX = (canvas.width - mapWidth * baseScale) / 2;

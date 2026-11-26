@@ -123,6 +123,9 @@ The viewer reduces work instead of dropping frames on large or busy maps.
 ## Kiosk mode
 
 `?kiosk=1` hides navigation, controls, legend, minimap, and status chrome.
+The map is centered and fitted to the viewport, scaling up to at most 2× its
+original size without cropping the map. Its aspect ratio is preserved, so
+margins can remain. Resizing refits the map; manual zoom and pan still work.
 Mouse movement or any key reveals the chrome for 3.5 seconds; `Esc` toggles it.
 An **Exit Kiosk** button in the bottom-right clears `kiosk` and `cycle` from the
 URL.
@@ -213,7 +216,7 @@ embedding (check its `X-Frame-Options` and CSP `frame-ancestors`).
 | Graph popups never appear | `graphs=0`, kiosk mode, or an anonymous token request (RRD needs a session). |
 | Secondary labels disappear | Zoom is below `0.6`; zoom in to restore the Σ traffic line. |
 | Flow animation missing | The map has over 1500 links (flow is skipped), Flow is off, or reduced motion is set. |
-| Map appears small with margins | The viewer fits the map at scale ≤1 and centers it; match the iframe aspect ratio to the map. |
+| Map appears small with margins | The viewer centers the map and limits automatic scaling to 1× (2× in kiosk mode); match the iframe aspect ratio to the map. |
 
 ## Tips
 
