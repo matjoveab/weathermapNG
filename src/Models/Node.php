@@ -146,6 +146,9 @@ class Node extends Model
         if ($status === null) {
             return 'unknown';
         }
+        if (is_bool($status)) {
+            return $status ? 'up' : 'down';
+        }
         if (is_numeric($status)) {
             return (int) $status === 1 ? 'up' : 'down';
         }

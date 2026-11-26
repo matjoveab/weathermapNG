@@ -51,6 +51,10 @@ Colors and legend bands come from `weathermapng.colors` and
 `style.via_style` use the map's `options.default_link_style.via_style`, then
 `weathermapng.link_style` (default `straight`).
 
+Device-backed nodes without a recognized device type or explicit shape use a
+network-device symbol. Red pulsing indicates that LibreNMS reports the device
+as down; an explicit node shape still overrides the default symbol.
+
 ## Live and polling behavior
 
 - The first paint uses server-rendered traffic, status, metrics, and alerts, so

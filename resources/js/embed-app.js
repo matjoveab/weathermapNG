@@ -551,7 +551,7 @@ function embedUrl(path) {
         if (label.includes('switch')) return 'switch';
         if (label.includes('server') || label.includes('db') || label.includes('app') || label.includes('web') || label.includes('file')) return 'server';
         if (label.includes('firewall') || label.includes('fw')) return 'firewall';
-        return 'default';
+        return node.device_id ? 'network' : 'default';
     }
 
     function drawNode(node) {
@@ -603,6 +603,28 @@ function embedUrl(path) {
             ctx.quadraticCurveTo(-w/2, -h/2, -w/2 + r, -h/2);
             ctx.closePath();
             ctx.fill();
+            ctx.stroke();
+        } else if (nodeType === 'network') {
+            ctx.beginPath();
+            ctx.moveTo(-8, -7);
+            ctx.lineTo(8, -7);
+            ctx.quadraticCurveTo(10, -7, 10, -5);
+            ctx.lineTo(10, 5);
+            ctx.quadraticCurveTo(10, 7, 8, 7);
+            ctx.lineTo(-8, 7);
+            ctx.quadraticCurveTo(-10, 7, -10, 5);
+            ctx.lineTo(-10, -5);
+            ctx.quadraticCurveTo(-10, -7, -8, -7);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(-6, 0); ctx.lineTo(-4, 0);
+            ctx.moveTo(-2, 0); ctx.lineTo(0, 0);
+            ctx.moveTo(2, 0); ctx.lineTo(4, 0);
+            ctx.moveTo(6, 0); ctx.lineTo(8, 0);
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 1.5 / shapeScale;
             ctx.stroke();
         } else if (nodeType === 'square') {
             ctx.beginPath();

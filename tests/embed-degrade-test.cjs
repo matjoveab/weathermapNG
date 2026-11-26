@@ -77,6 +77,34 @@ assert.ok(node.includes('metaStyle.shape || getNodeType(node)'), 'meta.shape ove
 assert.ok(node.includes('metaStyle.label_color'), 'meta.label_color overrides the label color');
 assert.ok(node.includes('svgExport.sizeScale(metaStyle.size)'), 'meta.size scales the node');
 assert.ok(app.includes('if (node?.meta?.color) return node.meta.color;'), 'meta.color still wins the fill');
+vm.runInContext(functionBody(app, 'getNodeType'), context);
+assert.equal(context.getNodeType({ label: 'device-01', device_id: 42 }), 'network');
+assert.equal(context.getNodeType({ label: 'device-01' }), 'default');
+assert.equal(context.getNodeType({ label: 'core-router', device_id: 42 }), 'router');
+assert.ok(node.includes("nodeType === 'network'"), 'network device nodes draw a network symbol');
+
+const editorContext = {
+    window: { WMNG: { EditorState: {} } },
+    document: { addEventListener() {}, querySelector() { return null; } },
+    getDefaultNodeStyle() { return {}; },
+};
+vm.createContext(editorContext);
+vm.runInContext(fs.readFileSync(path.join(root, 'resources/js/editor-canvas.js'), 'utf8'), editorContext);
+assert.equal(editorContext.getNodeStyle({ deviceId: 42 }).shape, 'network');
+assert.equal(editorContext.getNodeStyle({ deviceId: 42, meta: { shape: 'circle' } }).shape, 'circle');
+assert.equal(editorContext.getNodeStyle({}).shape, 'circle');
+const paths = [];
+const editorCanvas = {
+    beginPath() {},
+    rect(...args) { paths.push(['rect', ...args]); },
+    moveTo(...args) { paths.push(['move', ...args]); },
+    lineTo(...args) { paths.push(['line', ...args]); },
+    stroke() {},
+};
+editorContext.traceNodeShape(editorCanvas, { x: 0, y: 0 }, 10, 'network');
+editorContext.drawNetworkPorts(editorCanvas, { x: 0, y: 0 }, 10);
+assert.equal(paths[0][0], 'rect');
+assert.equal(paths.filter(path => path[0] === 'line').length, 4);
 
 // --- LAN-274: export button and download ---
 

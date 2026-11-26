@@ -175,7 +175,13 @@ assert.equal(nodeShape({ label: 'Edge SWITCH' }), 'switch');
 assert.equal(nodeShape({ label: 'web server' }), 'server');
 assert.equal(nodeShape({ label: 'fw-01' }), 'firewall');
 assert.equal(nodeShape({ label: 'printer' }), 'circle');
+assert.equal(nodeShape({ label: 'device-01', device_id: 42 }), 'network');
+assert.equal(nodeShape({ label: 'device-01', device_id: 42, meta: { shape: 'circle' } }), 'circle');
 assert.equal(nodeShape({ label: 'printer', meta: { shape: 'diamond' } }), 'diamond');
+
+const networkSvg = build({ nodes: [{ id: 1, label: 'device-01', device_id: 42, status: 'up' }] });
+assert.ok(networkSvg.includes('<rect x="-10" y="-7" width="20" height="14" rx="2" fill="#28a745"'));
+assert.ok(networkSvg.includes('M -6 0 H -4 M -2 0 H 0 M 2 0 H 4 M 6 0 H 8'));
 
 // Particle budget: density multiplier tiers plus the 1500-particle hard cap.
 const tiers = [

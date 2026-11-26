@@ -6,6 +6,7 @@ use LibreNMS\Plugins\WeathermapNG\Models\Map;
 use LibreNMS\Plugins\WeathermapNG\Models\Node;
 use LibreNMS\Plugins\WeathermapNG\Services\AlertService;
 use LibreNMS\Plugins\WeathermapNG\Services\DeviceDataService;
+use LibreNMS\Plugins\WeathermapNG\Services\DeviceMetricsService;
 use LibreNMS\Plugins\WeathermapNG\Services\LinkDataService;
 use LibreNMS\Plugins\WeathermapNG\Services\NodeDataService;
 use LibreNMS\Plugins\WeathermapNG\Services\PortUtilService;
@@ -45,6 +46,25 @@ class NodeDataTest extends TestCase
 
         $node = new Node(['device_id' => null]);
         $this->assertEquals('unknown', $node->status);
+    }
+
+    public function test_live_node_status_uses_same_boolean_status_as_node_model(): void
+    {
+        $node = $this->getMockBuilder(Node::class)->onlyMethods(['resolveDevice'])->getMock();
+        $node->device_id = 10;
+        $node->method('resolveDevice')->willReturnOnConsecutiveCalls(
+            ['status' => true],
+            ['status' => false],
+            ['status' => null]
+        );
+        $service = new DeviceDataService(
+            $this->createMock(PortUtilService::class),
+            $this->createMock(DeviceMetricsService::class)
+        );
+
+        $this->assertSame('up', $service->getNodeStatus($node));
+        $this->assertSame('down', $service->getNodeStatus($node));
+        $this->assertSame('unknown', $service->getNodeStatus($node));
     }
 
     public function test_mapped_ports_do_not_trigger_device_wide_reads_for_missing_or_zero_traffic(): void

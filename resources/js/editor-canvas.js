@@ -402,7 +402,7 @@ function getNodeStyle(node) {
     const isDarkTheme = document.querySelector('.editor-container.dark-theme') !== null;
     return {
         radius: getNodeRadius(node),
-        shape: NODE_STYLE_SHAPES.indexOf(meta.shape) >= 0 ? meta.shape : 'circle',
+        shape: NODE_STYLE_SHAPES.indexOf(meta.shape) >= 0 ? meta.shape : (node.deviceId ? 'network' : 'circle'),
         color: (typeof meta.color === 'string' && NODE_STYLE_HEX.test(meta.color))
             ? meta.color
             : (node.status ? getNodeColor(node) : (defaultNodeStyle.color || '#28a745')),
@@ -432,9 +432,23 @@ function traceNodeShape(ctx, node, radius, shape) {
         ctx.lineTo(node.x + radius * 0.866, node.y + radius * 0.5);
         ctx.lineTo(node.x - radius * 0.866, node.y + radius * 0.5);
         ctx.closePath();
+    } else if (shape === 'network') {
+        ctx.rect(node.x - radius, node.y - radius * 0.7, radius * 2, radius * 1.4);
     } else {
         ctx.arc(node.x, node.y, radius, 0, Math.PI * 2);
     }
+}
+
+function drawNetworkPorts(ctx, node, radius) {
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+        const x = node.x + radius * (-0.6 + i * 0.4);
+        ctx.moveTo(x, node.y);
+        ctx.lineTo(x + radius * 0.2, node.y);
+    }
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
 }
 
 function drawNode(node) {
@@ -452,6 +466,10 @@ function drawNode(node) {
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2;
     ctx.stroke();
+
+    if (style.shape === 'network') {
+        drawNetworkPorts(ctx, node, radius);
+    }
 
     // Selection ring (blue), drawn outside the node like the down/warning rings.
     if ((S.selectedNodes.indexOf(node) >= 0 || node === S.selectedNode)

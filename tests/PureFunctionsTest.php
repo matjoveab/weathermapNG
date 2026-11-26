@@ -35,6 +35,12 @@ class PureFunctionsTest extends TestCase
         $this->assertSame('up', $this->convertStatus('1'));
     }
 
+    public function test_librenms_boolean_status_maps_to_up_and_down(): void
+    {
+        $this->assertSame('up', $this->convertStatus(true));
+        $this->assertSame('down', $this->convertStatus(false));
+    }
+
     public function test_status_string_maps_case_insensitively(): void
     {
         $this->assertSame('up', $this->convertStatus('up'));

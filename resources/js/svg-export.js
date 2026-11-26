@@ -105,18 +105,18 @@
     }
 
     // Natural embed shapes for each device type, used when meta.shape is absent.
-    function deviceShape(label) {
+    function deviceShape(label, deviceId) {
         const text = String(label === undefined || label === null ? '' : label).toLowerCase();
         if (text.includes('router') || text.includes('core')) return 'router';
         if (text.includes('switch')) return 'switch';
         if (text.includes('server') || text.includes('db') || text.includes('app') || text.includes('web') || text.includes('file')) return 'server';
         if (text.includes('firewall') || text.includes('fw')) return 'firewall';
-        return 'circle';
+        return deviceId ? 'network' : 'circle';
     }
 
     function nodeShape(node) {
         const style = nodeStyle(node && node.meta);
-        return style.shape || deviceShape(node && node.label);
+        return style.shape || deviceShape(node && node.label, node && node.device_id);
     }
 
     function sizeScale(size) {
@@ -150,6 +150,9 @@
                 return `<rect x="-8" y="-8" width="16" height="16"${paint}/>`;
             case 'switch':
                 return `<rect x="-9" y="-5" width="18" height="10" rx="3"${paint}/>`;
+            case 'network':
+                return `<rect x="-10" y="-7" width="20" height="14" rx="2"${paint}/>`
+                    + `<path d="M -6 0 H -4 M -2 0 H 0 M 2 0 H 4 M 6 0 H 8" fill="none" stroke="#ffffff" stroke-width="${formatNumber(1.5 / scale)}"/>`;
             case 'diamond':
             case 'router':
                 return `<polygon points="0,-10 10,0 0,10 -10,0"${paint}/>`;
@@ -416,7 +419,7 @@
 
     function renderNode(node, liveData, options, parts) {
         const style = nodeStyle(node.meta);
-        const shape = style.shape || deviceShape(node.label);
+        const shape = nodeShape(node);
         const scale = style.size ? sizeScale(style.size) : 1;
         const point = nodePoint(node);
         const insets = shapeInsets(shape);

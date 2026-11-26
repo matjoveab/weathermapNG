@@ -24,8 +24,7 @@ class DeviceDataService
         }
 
         try {
-            $device = $node->resolveDevice((int) $node->device_id);
-            return $this->parseDeviceStatus($device);
+            return $node->status;
         } catch (\Exception $e) {
             Log::debug("Failed to get status for device {$node->device_id}: " . $e->getMessage());
             return 'unknown';
@@ -93,22 +92,6 @@ class DeviceDataService
         return $this->formatTrafficData(0, 0, 'none');
     }
 
-
-    private function parseDeviceStatus($device): string
-    {
-        if (!$device) {
-            return 'unknown';
-        }
-
-        $status = is_object($device) ? ($device->status ?? null) : ($device['status'] ?? null);
-
-        if (is_numeric($status)) {
-            return (int) $status === 1 ? 'up' : 'down';
-        }
-
-        $statusLower = strtolower((string) $status);
-        return $statusLower === 'up' ? 'up' : 'down';
-    }
 
     private function formatTrafficData(int $inSum, int $outSum, string $source): array
     {
