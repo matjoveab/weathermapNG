@@ -174,23 +174,27 @@
     .embed-tooltip {
         position: absolute; background: rgba(0,0,0,0.8); color: #fff;
         padding: 6px 8px; border-radius: 4px; font-size: 12px;
-        display: none; pointer-events: none;
+        display: none; pointer-events: none; z-index: 1002;
+        max-width: calc(100vw - 8px); max-height: calc(100vh - 8px);
+        box-sizing: border-box; overflow: hidden;
     }
 
     /* Graph hover popup (RRD time-series image) */
     .embed-graph-popup {
-        position: absolute; background: rgba(255,255,255,0.97);
+        position: relative; background: rgba(255,255,255,0.97);
         border: 1px solid #ccc; border-radius: 6px;
         box-shadow: 0 4px 16px rgba(0,0,0,0.2);
         padding: 8px; display: none; pointer-events: none;
-        z-index: 1002; max-width: 420px;
+        margin-top: 6px; max-width: 420px; box-sizing: border-box;
     }
     .embed-graph-popup img {
-        display: block; max-width: 400px; max-height: 180px;
+        display: block; max-width: 100%;
+        max-height: min(180px, max(40px, calc(100vh - 180px)));
         border-radius: 3px;
     }
     .embed-graph-popup .graph-loading {
-        width: 300px; height: 120px; display: flex;
+        width: 300px; max-width: 100%;
+        height: min(120px, max(40px, calc(100vh - 180px))); display: flex;
         align-items: center; justify-content: center;
         color: #6c757d; font-size: 13px;
     }

@@ -30,8 +30,8 @@ A basic iframe:
 | `sse` | `weathermapng.enable_sse` (`1`) | Use Server-Sent Events. `0` forces polling; browsers without `EventSource` poll regardless. |
 | `interval` | `weathermapng.client_refresh` (`60`) | Seconds between polls and between SSE frames. The server clamps SSE to 1–60. |
 | `max` | `300` | SSE stream lifetime in seconds before reconnect. The server clamps to 5–600. |
-| `graphs` | `1` | RRD graph popup on hover. `0` disables; always off in kiosk mode. |
-| `metrics` | `weathermapng.show_node_metrics` (`1`) | CPU/MEM line on nodes. `0` hides it. |
+| `graphs` | `1` | Link RRD graph on hover. `0` disables; always off in kiosk mode. |
+| `metrics` | `weathermapng.show_node_metrics` (`1`) | CPU/MEM in node tooltips. `0` hides them. |
 | `nav` | `1` | Zoom buttons, wheel zoom, drag-pan, and double-click zoom. `0` disables all of them. |
 | `minz` | `0.5` | Minimum zoom level. |
 | `maxz` | `4` | Maximum zoom level. |
@@ -40,6 +40,11 @@ A basic iframe:
 | `target` | `_blank` | Where device/link click-through opens: `_blank` or `self`/`_self` for the same tab. |
 | `debugDots` | off | `1` draws particle-position crosses with a transform readout; `2` opens the render-pipeline panel. |
 | `token` | none | Embed token for viewers without a LibreNMS session. |
+
+Hovering over a node shows its traffic and available CPU/MEM metrics. Hovering
+over a link shows its traffic details and, when enabled and available, its
+LibreNMS graph below them. The link popup appears after the graph loads; if
+the graph fails to load, the traffic details are still shown.
 
 `sse`, `graphs`, `metrics`, and `nav` are off only when set to `0`. `kiosk`
 uses standard boolean parsing, so `kiosk=0`, `false`, or `off` disables it; use
@@ -103,9 +108,8 @@ The viewer reduces work instead of dropping frames on large or busy maps.
   exceeding the cap. The Flow, Particle Density, and Particle Speed controls
   apply on top of this budget.
 - **Zoomed-out labels.** Below zoom `0.6`, nodes keep their name but drop the
-  Σ traffic and CPU/MEM lines. Link labels are unaffected; zoom in to restore
-  them.
-- **`?metrics=0`.** Hides only the CPU/MEM line; node names and traffic totals
+  Σ traffic line. Link labels are unaffected; zoom in to restore it.
+- **`?metrics=0`.** Hides CPU/MEM in node tooltips; node names and traffic totals
   stay visible.
 - **Reduced motion.** With the OS reduced-motion preference, flow particles
   start disabled and dash-animation offsets stop advancing. Use the Flow button
@@ -202,7 +206,7 @@ embedding (check its `X-Frame-Options` and CSP `frame-ancestors`).
 | `401` on the embed URL | Token mismatch; the environment may still hold an old value. |
 | Traffic never updates | Reverse proxy buffering blocks SSE; try `?sse=0&interval=30`. |
 | Graph popups never appear | `graphs=0`, kiosk mode, or an anonymous token request (RRD needs a session). |
-| Secondary labels disappear | Zoom is below `0.6`; zoom in to restore the Σ traffic and CPU/MEM lines. |
+| Secondary labels disappear | Zoom is below `0.6`; zoom in to restore the Σ traffic line. |
 | Flow animation missing | The map has over 1500 links (flow is skipped), Flow is off, or reduced motion is set. |
 | Map appears small with margins | The viewer fits the map at scale ≤1 and centers it; match the iframe aspect ratio to the map. |
 

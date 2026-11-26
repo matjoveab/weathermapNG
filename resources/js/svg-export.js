@@ -65,8 +65,8 @@
 
     // --- Shared pure helpers (LAN-273) ---
 
-    // Below this zoom the embed hides node secondary text (Σ traffic and the
-    // CPU/MEM line). Node labels stay visible; link labels are unaffected.
+    // Below this zoom the embed hides the node traffic total.
+    // Node labels stay visible; link labels are unaffected.
     function showSecondaryLabels(userScale) {
         const scale = finiteNumber(userScale, 1);
         return scale >= SECONDARY_LABEL_MIN_SCALE;

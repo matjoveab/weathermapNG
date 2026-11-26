@@ -34,6 +34,153 @@ assert.equal(context.humanBits(0), '0 b/s');
 const activeLink = { live: { in_bps: 5e8, out_bps: 2e8, pct: null, bandwidth: 1e9 } };
 assert.equal(context.getLinkPct(activeLink, context.getLinkMetric(activeLink)), 50);
 
+// Traffic details and the graph occupy one popup, which follows the pointer
+// and stays within the viewport when the pointer is near an edge.
+assert.match(view, /id="tooltip"[^>]*>[\s\S]*?id="tooltip-content"[\s\S]*?id="graph-popup"/);
+const hoverContext = {
+    hoverPosition: { x: 790, y: 590 },
+    tooltip: { style: { display: 'block' }, offsetWidth: 300, offsetHeight: 180 },
+    window: { innerWidth: 800, innerHeight: 600 },
+    document: { getElementById: () => ({ getBoundingClientRect: () => ({ left: 20, top: 30 }) }) },
+};
+vm.createContext(hoverContext);
+vm.runInContext(functionBody(app, 'positionTooltip'), hoverContext);
+hoverContext.positionTooltip();
+assert.equal(hoverContext.tooltip.style.left, '460px');
+assert.equal(hoverContext.tooltip.style.top, '370px');
+hoverContext.hoverPosition = { x: 100, y: 100 };
+hoverContext.positionTooltip();
+assert.equal(hoverContext.tooltip.style.left, '90px');
+assert.equal(hoverContext.tooltip.style.top, '80px');
+
+const hoverImages = [];
+const graphContext = {
+    graphsEnabled: true,
+    graphBaseUrl: '/graph',
+    graphHoverTarget: null,
+    graphHoverImg: null,
+    graphPopup: { style: {}, innerHTML: '', children: [], appendChild(el) { this.children.push(el); } },
+    tooltip: { style: {} },
+    document: { createElement: () => ({}) },
+    Image: class { constructor() { hoverImages.push(this); } },
+    positionTooltip() { graphContext.positionCalls++; },
+    positionCalls: 0,
+    hideGraphPopup() { graphContext.hidden = true; },
+};
+vm.createContext(graphContext);
+const graphStart = app.indexOf('    function showGraphPopup(');
+const graphEnd = app.indexOf("    document.getElementById('map-canvas').addEventListener('mousemove'", graphStart);
+assert.ok(graphStart >= 0 && graphEnd > graphStart);
+vm.runInContext(app.slice(graphStart, graphEnd), graphContext);
+const firstTarget = { type: 'link', data: { port_id_a: 1, source_port_name: 'Port & 1' } };
+graphContext.graphHoverTarget = firstTarget;
+graphContext.showGraphPopup(firstTarget);
+const secondTarget = { type: 'link', data: { port_id_b: 2, destination_port_name: 'Port & 2' } };
+graphContext.graphHoverTarget = secondTarget;
+graphContext.showGraphPopup(secondTarget);
+hoverImages[0].onerror();
+assert.equal(graphContext.hidden, undefined, 'an old image failure must not hide a new graph');
+hoverImages[1].onload();
+assert.equal(graphContext.graphPopup.children[1].textContent, 'Port: Port & 2');
+assert.equal(graphContext.positionCalls, 1, 'position once the image size is known');
+
+const listeners = {};
+const timers = new Map();
+const images = [];
+const warnings = [];
+let nextTimer = 0;
+const elements = {
+    'tooltip': { style: { display: 'none' }, offsetWidth: 300, offsetHeight: 180 },
+    'tooltip-content': { innerHTML: '' },
+    'graph-popup': { style: { display: 'none' }, innerHTML: '', appendChild() {} },
+    'map-container': { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
+    'map-canvas': { addEventListener(type, handler) { listeners[type] = handler; } },
+};
+const interaction = {
+    document: { getElementById: id => elements[id], createElement: () => ({}) },
+    window: { innerWidth: 800, innerHeight: 600 },
+    canvas: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
+    nodeGeoms: [],
+    linkGeoms: [{ x1: 0, y1: 10, x2: 100, y2: 10, pct: 10, inBps: 1, outBps: 2, link: { id: 1, port_id_a: 1 } }],
+    viewOffsetX: 0, viewOffsetY: 0, viewScale: 1,
+    graphsEnabled: true, nodeMetricsEnabled: true, graphBaseUrl: '/graph',
+    humanBits: value => String(value),
+    escapeHtml: value => String(value),
+    distToSegment: (x, y, x1, y1) => Math.abs(y - y1),
+    Image: class { constructor() { images.push(this); } },
+    setTimeout(fn) { const id = ++nextTimer; timers.set(id, fn); return id; },
+    clearTimeout(id) { timers.delete(id); },
+    console: { warn: (...args) => warnings.push(args) },
+};
+vm.createContext(interaction);
+const interactionStart = app.indexOf('    let graphHoverTimer = null;');
+const interactionEnd = app.indexOf('    // Click: node', interactionStart);
+assert.ok(interactionStart >= 0 && interactionEnd > interactionStart);
+vm.runInContext(app.slice(interactionStart, interactionEnd), interaction);
+const move = (x, y) => listeners.mousemove({ clientX: x, clientY: y });
+const runTimer = () => {
+    const [id, fn] = timers.entries().next().value;
+    timers.delete(id);
+    fn();
+};
+move(20, 10);
+assert.equal(elements.tooltip.style.display, 'none', 'do not show details before the graph');
+move(25, 10);
+assert.equal(timers.size, 1, 'moving over the same link does not restart the delay');
+runTimer();
+assert.equal(elements.tooltip.style.display, 'none', 'do not show a loading popup');
+images[0].onload();
+assert.equal(elements.tooltip.style.display, 'block');
+assert.equal(elements['graph-popup'].style.display, 'block');
+
+interaction.linkGeoms[0].link = { id: 2, port_id_a: 2 };
+move(25, 10);
+assert.equal(elements.tooltip.style.display, 'none', 'hide the previous target while the next graph loads');
+runTimer();
+images[1].onerror();
+assert.equal(elements.tooltip.style.display, 'block', 'show details when a graph fails');
+assert.equal(elements['graph-popup'].style.display, 'none');
+assert.equal(warnings.length, 1);
+listeners.mouseleave();
+assert.equal(elements.tooltip.style.display, 'none');
+
+move(25, 10);
+runTimer();
+listeners.mouseleave();
+images[2].onload();
+assert.equal(elements.tooltip.style.display, 'none', 'a graph finishing after mouseleave must not show a popup');
+
+interaction.graphsEnabled = false;
+move(25, 10);
+assert.equal(elements.tooltip.style.display, 'block', 'show details immediately with graphs disabled');
+assert.equal(timers.size, 0);
+interaction.graphsEnabled = true;
+interaction.linkGeoms[0].link = { id: 3 };
+move(25, 10);
+assert.equal(elements.tooltip.style.display, 'block', 'show details immediately when there is no graph target');
+
+interaction.linkGeoms[0].link = { id: 4, port_id_a: 4 };
+move(25, 10);
+runTimer();
+const hoveredNode = { id: 8, device_id: 8, label: 'Router', metrics: { cpu: 0, mem: 45.6 } };
+interaction.nodeGeoms.push({ x: 50, y: 50, r: 10, node: hoveredNode });
+move(50, 50);
+assert.equal(elements.tooltip.style.display, 'block', 'node tooltip shows immediately');
+assert.equal(elements['graph-popup'].style.display, 'none', 'node tooltip has no device graph');
+assert.match(elements['tooltip-content'].innerHTML, /CPU: 0%/);
+assert.match(elements['tooltip-content'].innerHTML, /MEM: 46%/);
+assert.equal(timers.size, 0, 'node hover does not schedule a graph');
+images[3].onload();
+assert.equal(elements['graph-popup'].style.display, 'none', 'a previous link graph must not appear on the node');
+hoveredNode.metrics = { cpu: null, mem: 101 };
+move(50, 50);
+assert.doesNotMatch(elements['tooltip-content'].innerHTML, /CPU:/);
+assert.match(elements['tooltip-content'].innerHTML, /MEM: 100%/);
+interaction.nodeMetricsEnabled = false;
+move(50, 50);
+assert.doesNotMatch(elements['tooltip-content'].innerHTML, /CPU:|MEM:/);
+assert.match(elements['tooltip-content'].innerHTML, /Router/);
+
 // --- LAN-273: particle budget math ---
 
 const tiers = [
@@ -72,7 +219,7 @@ assert.notEqual(guard, -1, 'secondary text is guarded');
 const labelAt = node.indexOf('ctx.fillText(node.label || node.id, x, labelY)');
 assert.ok(labelAt !== -1 && labelAt < guard, 'primary node labels stay outside the guard');
 assert.ok(node.indexOf("'Σ '") > guard, 'traffic aggregate hidden below the threshold');
-assert.ok(node.indexOf('CPU ') > guard, 'CPU/MEM line hidden below the threshold');
+assert.ok(!node.includes('node.metrics.cpu'), 'CPU/MEM text is not drawn on the map');
 assert.ok(node.includes('metaStyle.shape || getNodeType(node)'), 'meta.shape overrides the device shape');
 assert.ok(node.includes('metaStyle.label_color'), 'meta.label_color overrides the label color');
 assert.ok(node.includes('svgExport.sizeScale(metaStyle.size)'), 'meta.size scales the node');

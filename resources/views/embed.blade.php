@@ -37,8 +37,10 @@
         <div id="status-bar" class="status-bar" style="display: none;">
             <i class="fas fa-clock"></i> Updated: <span id="last-updated">Never</span>
         </div>
-        <div id="tooltip" class="embed-tooltip"></div>
-        <div id="graph-popup" class="embed-graph-popup"></div>
+        <div id="tooltip" class="embed-tooltip">
+            <div id="tooltip-content"></div>
+            <div id="graph-popup" class="embed-graph-popup"></div>
+        </div>
         <div id="controls" class="embed-controls">
             <button type="button" id="toggle-transport" class="btn btn-light btn-sm" aria-label="Live update status">Live: loading…</button>
             <button type="button" id="toggle-flow" class="btn btn-primary btn-sm" aria-label="Toggle flow animation" title="Toggle flow animation"><i class="fas fa-water" aria-hidden="true"></i> Flow</button>

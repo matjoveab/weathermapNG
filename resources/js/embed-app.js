@@ -704,9 +704,7 @@ function embedUrl(path) {
         const labelY = y - ((nodeType === 'server') ? 18 : 16) * shapeScale;
         ctx.fillText(node.label || node.id, x, labelY);
 
-        // Secondary text (Σ traffic aggregate + CPU/MEM) is dropped when the
-        // map is zoomed out past readability; node labels stay visible and
-        // link labels are unaffected.
+        // Hide the traffic aggregate when the map is zoomed out past readability.
         const secondaryLabels = (svgExport && typeof svgExport.showSecondaryLabels === 'function')
             ? svgExport.showSecondaryLabels(userScale)
             : userScale >= 0.6;
@@ -722,18 +720,6 @@ function embedUrl(path) {
                 if (value) {
                     ctx.fillText('Σ ' + value, x, y + visualRadius + 15);
                 }
-            }
-
-            // Node CPU/mem utilization line (when present and enabled).
-            if (nodeMetricsEnabled && node.metrics && (node.metrics.cpu != null || node.metrics.mem != null)) {
-                ctx.font = '9px Arial';
-                ctx.fillStyle = '#888';
-                let metricText = '';
-                if (node.metrics.cpu != null) metricText += 'CPU ' + Math.max(0, Math.min(100, Math.round(node.metrics.cpu))) + '%';
-                if (node.metrics.mem != null) {
-                    metricText += (metricText ? '  ' : '') + 'MEM ' + Math.max(0, Math.min(100, Math.round(node.metrics.mem))) + '%';
-                }
-                if (metricText) ctx.fillText(metricText, x, y + visualRadius + 26);
             }
         }
 
@@ -1729,9 +1715,27 @@ function embedUrl(path) {
 
     // --- Graph hover popup state ---
     let graphHoverTimer = null;
-    let graphHoverTarget = null; // { type: 'node'|'link', id, data }
+    let graphHoverTarget = null; // { id, data }
     let graphHoverImg = null; // in-flight Image, aborted on new hover
     const graphPopup = document.getElementById('graph-popup');
+    const tooltip = document.getElementById('tooltip');
+    const tooltipContent = document.getElementById('tooltip-content');
+    let hoverPosition = null;
+
+    function positionTooltip() {
+        if (!hoverPosition || tooltip.style.display === 'none') return;
+        const container = document.getElementById('map-container').getBoundingClientRect();
+        const width = tooltip.offsetWidth;
+        const height = tooltip.offsetHeight;
+        let left = hoverPosition.x + 10;
+        let top = hoverPosition.y + 10;
+        if (left + width > window.innerWidth - 4) left = hoverPosition.x - width - 10;
+        if (top + height > window.innerHeight - 4) top = hoverPosition.y - height - 10;
+        left = Math.max(4, Math.min(left, window.innerWidth - width - 4));
+        top = Math.max(4, Math.min(top, window.innerHeight - height - 4));
+        tooltip.style.left = (left - container.left) + 'px';
+        tooltip.style.top = (top - container.top) + 'px';
+    }
 
     function hideGraphPopup() {
         if (graphHoverTimer) { clearTimeout(graphHoverTimer); graphHoverTimer = null; }
@@ -1740,42 +1744,16 @@ function embedUrl(path) {
         if (graphPopup) graphPopup.style.display = 'none';
     }
 
-    function showGraphPopup(target, pageX, pageY) {
+    function showGraphPopup(target) {
         if (!graphsEnabled || !target || !graphPopup) return;
 
         const now = Math.floor(Date.now() / 1000);
         const from = now - 3600; // last 1 hour
-        let imgSrc = null;
-        let caption = '';
-
-        if (target.type === 'node' && target.data.device_id) {
-            imgSrc = `${graphBaseUrl}?type=device_bits&id=${target.data.device_id}&from=${from}&to=${now}`;
-            caption = escapeHtml(target.data.label || target.data.device_name || 'Device ' + target.data.device_id);
-        } else if (target.type === 'link') {
-            const link = target.data;
-            const portId = link.port_id_a || link.port_id_b || null;
-            if (portId) {
-                imgSrc = `${graphBaseUrl}?type=port_bits&id=${portId}&from=${from}&to=${now}`;
-                const portName = link.source_port_name || link.destination_port_name || '';
-                caption = escapeHtml(portName ? 'Port: ' + portName : 'Port ' + portId);
-            }
-        }
-
-        if (!imgSrc) return;
-
-        // Position popup, clamping to viewport
-        const popupW = 420, popupH = 220;
-        let px = pageX + 14;
-        let py = pageY + 14;
-        if (px + popupW > window.innerWidth) px = pageX - popupW - 14;
-        if (py + popupH > window.innerHeight) py = pageY - popupH - 14;
-        if (px < 4) px = 4;
-        if (py < 4) py = 4;
-
-        graphPopup.style.left = px + 'px';
-        graphPopup.style.top = py + 'px';
-        graphPopup.innerHTML = `<div class="graph-loading"><i class="fas fa-spinner fa-spin"></i> Loading graph…</div>`;
-        graphPopup.style.display = 'block';
+        const link = target.data;
+        const portId = link.port_id_a || link.port_id_b;
+        const imgSrc = `${graphBaseUrl}?type=port_bits&id=${portId}&from=${from}&to=${now}`;
+        const portName = link.source_port_name || link.destination_port_name || '';
+        const caption = portName ? 'Port: ' + portName : 'Port ' + portId;
 
         // Abort any prior in-flight graph image before starting a new one.
         if (graphHoverImg) { graphHoverImg.src = ''; graphHoverImg = null; }
@@ -1794,8 +1772,18 @@ function embedUrl(path) {
                 cap.textContent = caption;
                 graphPopup.appendChild(cap);
             }
+            graphPopup.style.display = 'block';
+            tooltip.style.display = 'block';
+            positionTooltip();
         };
-        img.onerror = () => { if (graphHoverImg === img) graphHoverImg = null; hideGraphPopup(); };
+        img.onerror = () => {
+            if (graphHoverImg !== img || graphHoverTarget !== target) return;
+            console.warn('Unable to load hover graph:', imgSrc);
+            graphHoverImg = null;
+            graphPopup.style.display = 'none';
+            tooltip.style.display = 'block';
+            positionTooltip();
+        };
         img.src = imgSrc;
     }
 
@@ -1831,37 +1819,35 @@ function embedUrl(path) {
                 }
             }
         }
-        const tooltip = document.getElementById('tooltip');
+        hoverPosition = { x: e.clientX, y: e.clientY };
         // Determine new hover target for graph popup
         let newTarget = null;
         if (nbest) {
             const n = nbest.node;
             const t = n.traffic || {};
-            tooltip.style.display = 'block';
-            tooltip.style.left = (e.pageX + 10) + 'px';
-            tooltip.style.top = (e.pageY + 10) + 'px';
             const sum = t.sum_bps ?? n.current_value ?? 0;
             const srcMap = { ports: 'ports', links: 'links', device: 'device', device_guess: 'device*', none: 'unknown' };
             const src = t.source ? (srcMap[t.source] || 'unknown') : 'unknown';
-            tooltip.innerHTML = `${escapeHtml(n.label || n.id)}<br>` +
+            const metrics = n.metrics || {};
+            const cpu = nodeMetricsEnabled && metrics.cpu != null
+                ? `<br>CPU: ${Math.max(0, Math.min(100, Math.round(metrics.cpu)))}%` : '';
+            const mem = nodeMetricsEnabled && metrics.mem != null
+                ? `<br>MEM: ${Math.max(0, Math.min(100, Math.round(metrics.mem)))}%` : '';
+            tooltipContent.innerHTML = `${escapeHtml(n.label || n.id)}<br>` +
               `In: ${humanBits(t.in_bps ?? 0)}<br>` +
               `Out: ${humanBits(t.out_bps ?? 0)}<br>` +
               `Total (In + Out): ${humanBits(sum ?? 0)}<br>` +
-              `<span style="opacity:0.75;">Source: ${src}</span>` +
+              `<span style="opacity:0.75;">Source: ${src}</span>` + cpu + mem +
               (n.alerts && n.alerts.count > 0
                 ? `<br><span style="color:#ffc107;">⚠ ${n.alerts.count} alert${n.alerts.count > 1 ? 's' : ''} (${n.alerts.severity || 'warning'})</span>`
                 : '');
-            if (n.device_id) newTarget = { type: 'node', id: n.id, data: n };
         } else if (best) {
-            tooltip.style.display = 'block';
-            tooltip.style.left = (e.pageX + 10) + 'px';
-            tooltip.style.top = (e.pageY + 10) + 'px';
             const pctVal = best.pct !== null ? Math.round(best.pct) + '%' : 'N/A';
             const bwLine = best.bandwidth
                 ? `<br><span style="opacity:0.75;">Capacity: ${humanBits(best.bandwidth)}</span>`
                 : '<br><span style="opacity:0.75;">Capacity unavailable</span>';
             const errorLine = best.link?.live?.err ? `<br><span style="opacity:0.75;">${escapeHtml(best.link.live.err)}</span>` : '';
-            tooltip.innerHTML = `<b>Utilization: ${pctVal}</b><br>` +
+            tooltipContent.innerHTML = `<b>Utilization: ${pctVal}</b><br>` +
                 `<span style="color:#40ff40;">▼</span> In: ${humanBits(best.inBps)}<br>` +
                 `<span style="color:#40a0ff;">▲</span> Out: ${humanBits(best.outBps)}` + bwLine + errorLine +
                 (best.link && best.link.alerts && best.link.alerts.count > 0
@@ -1873,23 +1859,27 @@ function embedUrl(path) {
             tooltip.style.display = 'none';
         }
         // Graph popup: schedule or cancel based on hover target
-        if (newTarget) {
+        if (newTarget && graphsEnabled && graphPopup) {
             const targetKey = newTarget.type + ':' + newTarget.id;
             const prevKey = graphHoverTarget ? graphHoverTarget.type + ':' + graphHoverTarget.id : null;
             if (targetKey !== prevKey) {
                 hideGraphPopup();
+                tooltip.style.display = 'none';
                 graphHoverTarget = newTarget;
-                const px = e.pageX, py = e.pageY;
                 graphHoverTimer = setTimeout(() => {
-                    if (graphHoverTarget === newTarget) showGraphPopup(newTarget, px, py);
+                    if (graphHoverTarget === newTarget) showGraphPopup(newTarget);
                 }, 300);
             }
         } else {
             hideGraphPopup();
+            if (nbest || best) tooltip.style.display = 'block';
         }
+        positionTooltip();
     });
-    // Hide graph popup when leaving the canvas
-    document.getElementById('map-canvas').addEventListener('mouseleave', hideGraphPopup);
+    document.getElementById('map-canvas').addEventListener('mouseleave', () => {
+        tooltip.style.display = 'none';
+        hideGraphPopup();
+    });
     // Click: node → device page; else link → port graphs
     document.getElementById('map-canvas').addEventListener('click', (e) => {
         const rect = canvas.getBoundingClientRect();
