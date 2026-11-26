@@ -256,7 +256,9 @@ assert.ok(app.includes('if (node?.meta?.color) return node.meta.color;'), 'meta.
 vm.runInContext(functionBody(app, 'getNodeType'), context);
 assert.equal(context.getNodeType({ label: 'device-01', device_id: 42 }), 'network');
 assert.equal(context.getNodeType({ label: 'device-01' }), 'default');
-assert.equal(context.getNodeType({ label: 'core-router', device_id: 42 }), 'router');
+assert.equal(context.getNodeType({ label: 'core-router', device_id: 42 }), 'network');
+assert.equal(context.getNodeType({ label: 'core-switch', device_id: 42 }), 'network');
+assert.equal(context.getNodeType({ label: 'router' }), 'default');
 assert.ok(node.includes("nodeType === 'network'"), 'network device nodes draw a network symbol');
 
 const editorContext = {
@@ -267,6 +269,7 @@ const editorContext = {
 vm.createContext(editorContext);
 vm.runInContext(fs.readFileSync(path.join(root, 'resources/js/editor-canvas.js'), 'utf8'), editorContext);
 assert.equal(editorContext.getNodeStyle({ deviceId: 42 }).shape, 'network');
+assert.equal(editorContext.getNodeStyle({ deviceId: 42, label: 'core-router' }).shape, 'network');
 assert.equal(editorContext.getNodeStyle({ deviceId: 42, meta: { shape: 'circle' } }).shape, 'circle');
 assert.equal(editorContext.getNodeStyle({}).shape, 'circle');
 assert.equal(editorContext.getNodeStyle({ meta: { shape: 'cloud' } }).shape, 'cloud');
@@ -305,6 +308,10 @@ embedCloudContext.drawNode({ id: 1, label: 'Internet', status: 'up', current_val
 assert.deepEqual(embedCloud, editorCloud, 'editor and embed use the same cloud outline');
 assert.deepEqual(embedText, ['Internet'], 'node traffic is not drawn under the name');
 assert.equal(embedCloudContext.nodeGeoms[0].r, 20, 'cloud hover area follows its size');
+embedCloud.length = 0;
+embedCloudContext.getNodeType = context.getNodeType;
+embedCloudContext.drawNode({ id: 2, label: 'core-router', device_id: 42, status: 'up' });
+assert.deepEqual(embedCloud[0], ['moveTo', -8, -7], 'router uses the network-device outline');
 const paths = [];
 const editorCanvas = {
     beginPath() {},

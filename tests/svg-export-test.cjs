@@ -18,7 +18,7 @@ const map = {
         default_node_style: { label_color: '#333333' },
     },
     nodes: [
-        { id: 1, label: 'core-router', x: 10, y: 20, status: 'up' },
+        { id: 1, label: 'core-router', device_id: 42, x: 10, y: 20, status: 'up' },
         { id: 2, label: 'edge-switch', x: 300, y: 400, status: 'down' },
         { id: 3, label: 'web & <db>', x: 500, y: 100, status: 'unknown', meta: { color: '#123456', label_color: '#abcdef', shape: 'triangle', size: 20 } },
     ],
@@ -109,8 +109,7 @@ assert.ok(curved, 'curved via_style samples into C commands');
 assert.ok(curved[0].includes('stroke="#28a745"'), 'zero utilization uses the normal color');
 
 // Node shapes and colors: device rules, status colors, meta overrides.
-assert.ok(svg.includes('<g transform="translate(10 20)"><polygon points="0,-10 10,0 0,10 -10,0" fill="#28a745"'), 'router diamond uses node_up');
-assert.ok(svg.includes('<polygon points="0,-10 10,0 0,10 -10,0" fill="#28a745"'), 'router renders as a diamond');
+assert.ok(svg.includes('<g transform="translate(10 20)"><rect x="-10" y="-7" width="20" height="14" rx="2" fill="#28a745"'), 'router uses the network-device icon');
 assert.ok(svg.includes('<rect x="-9" y="-5" width="18" height="10" rx="3" fill="#dc3545"'), 'switch renders rounded rect in node_down');
 assert.ok(svg.includes('<polygon points="0,-11 10,8 -10,8" fill="#123456"'), 'meta.color and meta.shape win');
 assert.ok(svg.includes('transform="translate(500 100) scale(2)"'), 'meta.size scales the natural shape');
@@ -120,7 +119,7 @@ assert.equal(svg.includes('Σ 2.00 Gb/s'), false, 'node traffic is not shown und
 
 // Warning status color.
 const warning = build(map, { nodes: { 1: { status: 'up', metrics: { cpu: 95 } } } });
-assert.ok(warning.includes('<polygon points="0,-10 10,0 0,10 -10,0" fill="#ffc107"'), 'high CPU uses node_warning');
+assert.ok(warning.includes('<rect x="-10" y="-7" width="20" height="14" rx="2" fill="#ffc107"'), 'high CPU uses node_warning');
 
 // Options: colors override, labels off, bytes units, default envelope.
 const custom = build({ ...map, width: 0, height: undefined, background: 'blue' }, live, {
@@ -169,7 +168,9 @@ assert.equal(sizeScale(12), 1.2);
 assert.equal(sizeScale(undefined), 1);
 
 // Device-type shape rules used when meta.shape is absent.
-assert.equal(nodeShape({ label: 'core-router' }), 'router');
+assert.equal(nodeShape({ label: 'core-router', device_id: 42 }), 'network');
+assert.equal(nodeShape({ label: 'core-switch', device_id: 42 }), 'network');
+assert.equal(nodeShape({ label: 'core-router' }), 'circle');
 assert.equal(nodeShape({ label: 'Edge SWITCH' }), 'switch');
 assert.equal(nodeShape({ label: 'web server' }), 'server');
 assert.equal(nodeShape({ label: 'fw-01' }), 'firewall');

@@ -59,6 +59,8 @@ Colors and legend bands come from `weathermapng.colors` and
 Device-backed nodes without a recognized device type or explicit shape use a
 network-device symbol. Red pulsing indicates that LibreNMS reports the device
 as down; an explicit node shape still overrides the default symbol.
+Names containing `router` or `core` use that network-device symbol rather
+than a diamond; nodes without a device use a circle.
 
 To represent the internet, add a node without selecting a device in the editor,
 set its label and choose **Internet cloud** under **Shape**, then connect it to

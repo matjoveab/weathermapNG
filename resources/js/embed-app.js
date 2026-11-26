@@ -547,7 +547,7 @@ function embedUrl(path) {
     const linkGeoms = [];
     function getNodeType(node) {
         const label = (node.label || '').toLowerCase();
-        if (label.includes('router') || label.includes('core')) return 'router';
+        if (label.includes('router') || label.includes('core')) return node.device_id ? 'network' : 'default';
         if (label.includes('switch')) return 'switch';
         if (label.includes('server') || label.includes('db') || label.includes('app') || label.includes('web') || label.includes('file')) return 'server';
         if (label.includes('firewall') || label.includes('fw')) return 'firewall';
@@ -578,7 +578,7 @@ function embedUrl(path) {
         ctx.strokeStyle = '#000';
         ctx.lineWidth = 1.5 / shapeScale;
 
-        if (nodeType === 'router' || nodeType === 'diamond') {
+        if (nodeType === 'diamond') {
             // Diamond
             ctx.beginPath();
             ctx.moveTo(0, -10);

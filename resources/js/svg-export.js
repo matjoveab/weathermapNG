@@ -99,7 +99,7 @@
     // Natural embed shapes for each device type, used when meta.shape is absent.
     function deviceShape(label, deviceId) {
         const text = String(label === undefined || label === null ? '' : label).toLowerCase();
-        if (text.includes('router') || text.includes('core')) return 'router';
+        if (text.includes('router') || text.includes('core')) return deviceId ? 'network' : 'circle';
         if (text.includes('switch')) return 'switch';
         if (text.includes('server') || text.includes('db') || text.includes('app') || text.includes('web') || text.includes('file')) return 'server';
         if (text.includes('firewall') || text.includes('fw')) return 'firewall';
@@ -146,7 +146,6 @@
                 return `<rect x="-10" y="-7" width="20" height="14" rx="2"${paint}/>`
                     + `<path d="M -6 0 H -4 M -2 0 H 0 M 2 0 H 4 M 6 0 H 8" fill="none" stroke="#ffffff" stroke-width="${formatNumber(1.5 / scale)}"/>`;
             case 'diamond':
-            case 'router':
                 return `<polygon points="0,-10 10,0 0,10 -10,0"${paint}/>`;
             case 'triangle':
                 return `<polygon points="0,-11 10,8 -10,8"${paint}/>`;
