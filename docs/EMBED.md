@@ -114,8 +114,9 @@ The viewer reduces work instead of dropping frames on large or busy maps.
   links the allowance is zero and flow animation is skipped rather than
   exceeding the cap. The Flow, Particle Density, and Particle Speed controls
   apply on top of this budget. Particle movement speed follows current link
-  utilization and updates with live data; a low-utilization link moves very
-  slowly, while zero utilization has no movement. Speed is not random.
+  utilization and updates with live data. The speed curve keeps low but
+  nonzero traffic visible while clearly distinguishing it from higher loads;
+  zero utilization has no movement. Speed is not random.
 - **`?metrics=0`.** Hides CPU/MEM in node tooltips; node names and traffic details
   remain available.
 - **Reduced motion.** With the OS reduced-motion preference, flow particles

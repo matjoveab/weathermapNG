@@ -256,10 +256,13 @@ const slowProgress = particle.progress;
 assert.equal(particle.speed, undefined, 'particle speed is no longer randomized and cached');
 flowContext.drawFlowParticles(flowLink, 0, 0, 100, 0, 80, null, noOpCanvas);
 const fastProgress = particle.progress;
-assert.ok(fastProgress - slowProgress > 0.003, 'higher utilization moves existing particles faster');
+const normalUtilizationStep = fastProgress - slowProgress;
+assert.ok(normalUtilizationStep > 0.003, 'higher utilization moves existing particles faster');
 flowContext.drawFlowParticles(flowLink, 0, 0, 100, 0, 1, null, noOpCanvas);
 const lowProgress = particle.progress;
-assert.ok(lowProgress - fastProgress < (fastProgress - slowProgress) / 10, 'low utilization moves particles much more slowly');
+const lowUtilizationStep = lowProgress - fastProgress;
+assert.ok(lowUtilizationStep > 0, 'low but nonzero utilization still moves particles');
+assert.ok(lowUtilizationStep < normalUtilizationStep, 'low utilization moves particles slower than normal utilization');
 flowContext.drawFlowParticles(flowLink, 0, 0, 100, 0, 0, null, noOpCanvas);
 assert.ok(particle.progress - lowProgress < lowProgress - fastProgress, 'zero utilization with traffic has no animation speed');
 

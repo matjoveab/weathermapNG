@@ -1040,7 +1040,7 @@ function embedUrl(path) {
         const budget = particleBudgetForMap();
         const particleCount = Math.min(budget.perLinkCap, Math.max(1, Math.floor(requested * budget.multiplier)));
         if (particleCount <= 0) return;
-        const speedFactor = relativeFlow * 2 * particleSpeed;
+        const speedFactor = Math.sqrt(relativeFlow) * 2 * particleSpeed;
         
         const linkId = `${link.id || (x1 + '-' + y1 + '-' + x2 + '-' + y2)}`;
         
