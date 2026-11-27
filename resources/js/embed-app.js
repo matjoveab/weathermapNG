@@ -1030,7 +1030,9 @@ function embedUrl(path) {
         const length = pathLength(points);
         if (length === 0) return;
         
-        const relativeFlow = pct ? pct / 100 : 0.5;
+        const relativeFlow = typeof pct === 'number' && Number.isFinite(pct)
+            ? Math.max(0, Math.min(1, pct / 100))
+            : 0.5;
         const requested = Math.max(1, Math.floor((length / 50) * relativeFlow * particleDensity));
         // Map-wide particle budget: density shrinks as the map's link count
         // grows, and perLinkCap keeps the total across the map under the hard
@@ -1054,7 +1056,6 @@ function embedUrl(path) {
                 for (let i = 0; i < forwardCount; i++) {
                     particles[linkId].forward.push({
                         progress: (i / forwardCount),
-                        speed: speedFactor * (0.8 + Math.random() * 0.4),
                         size: 2 + Math.random() * 2,
                         opacity: 0.6 + Math.random() * 0.4
                     });
@@ -1065,7 +1066,6 @@ function embedUrl(path) {
                 for (let i = 0; i < backwardCount; i++) {
                     particles[linkId].backward.push({
                         progress: (i / backwardCount),
-                        speed: speedFactor * (0.8 + Math.random() * 0.4),
                         size: 2 + Math.random() * 2,
                         opacity: 0.6 + Math.random() * 0.4
                     });
@@ -1078,7 +1078,7 @@ function embedUrl(path) {
         drawCtx.save();
         if (linkParticles.forward && Array.isArray(linkParticles.forward)) {
             linkParticles.forward.forEach(particle => {
-            particle.progress += (particle.speed * 0.005);
+            particle.progress += (speedFactor * 0.005);
             if (particle.progress > 1) particle.progress -= 1;
             
             const pos = getPointOnPath(points, particle.progress);
@@ -1099,7 +1099,7 @@ function embedUrl(path) {
         
         if (linkParticles.backward && Array.isArray(linkParticles.backward)) {
             linkParticles.backward.forEach(particle => {
-            particle.progress += (particle.speed * 0.005);
+            particle.progress += (speedFactor * 0.005);
             if (particle.progress > 1) particle.progress -= 1;
             
             const pos = getPointOnPath(points, 1 - particle.progress);

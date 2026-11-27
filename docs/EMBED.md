@@ -113,7 +113,8 @@ The viewer reduces work instead of dropping frames on large or busy maps.
   above 300; each link's allowance is `floor(1500 / linkCount)`. Above 1500
   links the allowance is zero and flow animation is skipped rather than
   exceeding the cap. The Flow, Particle Density, and Particle Speed controls
-  apply on top of this budget.
+  apply on top of this budget. Particle movement speed follows current link
+  utilization and updates with live data; it is not randomly varied.
 - **`?metrics=0`.** Hides CPU/MEM in node tooltips; node names and traffic details
   remain available.
 - **Reduced motion.** With the OS reduced-motion preference, flow particles

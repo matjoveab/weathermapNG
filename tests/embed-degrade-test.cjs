@@ -233,6 +233,33 @@ for (const [links, multiplier] of tiers) {
 assert.equal(particleBudget(1500).perLinkCap, 1, '1500 links ⇒ one particle per link');
 assert.equal(particleBudget(1501).perLinkCap, 0, 'over-cap maps drop particles instead of exceeding the cap');
 
+// Existing particles change speed with live utilization rather than retaining
+// a random speed chosen once when first created.
+const flowParticles = {};
+const flowContext = {
+    particles: flowParticles,
+    particleDensity: 1,
+    particleSpeed: 1,
+    debugDots: false,
+    pathLength: () => 100,
+    particleBudgetForMap: () => ({ multiplier: 1, perLinkCap: 1500 }),
+    getPointOnPath: (points, progress) => ({ x: progress * 100, y: 0 }),
+    Math: Object.assign(Object.create(Math), { random: () => 0.5 }),
+};
+vm.createContext(flowContext);
+vm.runInContext(functionBody(app, 'drawFlowParticles'), flowContext);
+const noOpCanvas = new Proxy({}, { get: () => () => {} });
+const flowLink = { id: 'flow', live: { in_bps: 0, out_bps: 100 } };
+flowContext.drawFlowParticles(flowLink, 0, 0, 100, 0, 20, null, noOpCanvas);
+const particle = flowParticles.flow.forward[0];
+const slowProgress = particle.progress;
+assert.equal(particle.speed, undefined, 'particle speed is no longer randomized and cached');
+flowContext.drawFlowParticles(flowLink, 0, 0, 100, 0, 80, null, noOpCanvas);
+const fastProgress = particle.progress;
+assert.ok(fastProgress - slowProgress > 0.003, 'higher utilization moves existing particles faster');
+flowContext.drawFlowParticles(flowLink, 0, 0, 100, 0, 0, null, noOpCanvas);
+assert.ok(particle.progress - fastProgress < fastProgress - slowProgress, 'zero utilization with traffic uses the low speed');
+
 // embed-app applies the budget when building particles and keeps the controls.
 const budgetHelper = functionBody(app, 'particleBudgetForMap');
 assert.ok(budgetHelper.includes('svgExport.particleBudget('), 'map budget comes from the shared helper');
@@ -243,6 +270,7 @@ assert.ok(particles.includes('budget.multiplier'), 'link-count density multiplie
 assert.ok(particles.includes('particleDensity'), 'user density slider still scales the count');
 assert.ok(particles.includes('particleSpeed'), 'user speed slider untouched');
 assert.ok(particles.includes('particleCount <= 0'), 'a zero allowance skips the link');
+assert.ok(!particles.includes('speed: speedFactor'), 'particle speed does not use random variation');
 assert.equal(count(particles, '.save()'), count(particles, '.restore()'), 'canvas state stays balanced');
 
 // Node names remain visible without drawing the traffic total.
