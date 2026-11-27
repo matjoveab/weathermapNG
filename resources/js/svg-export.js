@@ -308,14 +308,25 @@
         return points[points.length - 1];
     }
 
-    function linkWidth(link, defaults, options) {
-        const raw = link.style && link.style.width !== undefined && link.style.width !== null
+    function linkWidth(link, defaults, options, bandwidth) {
+        const explicit = link.style && link.style.width !== undefined && link.style.width !== null
             ? link.style.width
-            : (link.width !== undefined && link.width !== null
-                ? link.width
-                : (defaults.width !== undefined && defaults.width !== null ? defaults.width : options.default_link_width));
-        const width = finiteNumber(raw, DEFAULT_LINK_WIDTH);
-        return Math.max(0.5, Math.min(MAX_LINK_WIDTH, width));
+            : (link.width !== undefined && link.width !== null ? link.width : null);
+        if (explicit !== null) {
+            return Math.max(0.5, Math.min(MAX_LINK_WIDTH, finiteNumber(explicit, DEFAULT_LINK_WIDTH)));
+        }
+
+        const baseWidth = finiteNumber(
+            defaults.width !== undefined && defaults.width !== null ? defaults.width : options.default_link_width,
+            DEFAULT_LINK_WIDTH
+        );
+        const capacity = finiteNumber(bandwidth, null);
+        if (capacity === null || capacity <= 0) {
+            return Math.max(0.5, Math.min(MAX_LINK_WIDTH, baseWidth));
+        }
+
+        const scale = Math.max(0.65, Math.min(1.75, 1 + 0.75 * Math.log10(capacity / 10000000000)));
+        return Math.max(0.5, Math.min(MAX_LINK_WIDTH, baseWidth * scale));
     }
 
     function linkPoints(link, source, target) {
@@ -371,7 +382,7 @@
         // colors the stroke instead of the configured default.
         const stroke = hexColor(link.style && link.style.color, null)
             || (live && Object.keys(live).length ? utilColor : hexColor(defaults.color, configured));
-        const width = linkWidth(link, defaults, options);
+        const width = linkWidth(link, defaults, options, bandwidth);
         parts.push(`<path d="${pathData(points, viaStyle)}" fill="none" stroke="${stroke}" stroke-width="${formatNumber(width)}" stroke-linecap="round" stroke-linejoin="round"/>`);
 
         if (options.labels === false) return;

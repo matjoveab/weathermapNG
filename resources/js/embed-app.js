@@ -15,6 +15,11 @@ function embedUrl(path) {
     if (CFG.embedToken) url.searchParams.set('token', CFG.embedToken);
     return url.toString();
 }
+function getBandwidthBasedLinkWidth(bandwidthBps, baseWidth) {
+    if (!Number.isFinite(bandwidthBps) || bandwidthBps <= 0) return baseWidth;
+    const scale = Math.max(0.65, Math.min(1.75, 1 + 0.75 * Math.log10(bandwidthBps / 10000000000)));
+    return Math.max(0.5, Math.min(20, baseWidth * scale));
+}
         const mapDataIn = window.WMNG.EmbedData || {};
         const mapId = CFG.mapId ?? '';
         const baseUrl = CFG.baseUrl ?? '';
@@ -913,7 +918,11 @@ function embedUrl(path) {
         const metric = getLinkMetric(link);
         const pct = getLinkPct(link, metric);
         const linkStyle = link.style || {};
-        const width = Math.max(0.5, linkStyle.width || link.width || defaultLinkStyle.width || 2);
+        const explicitWidth = linkStyle.width || link.width;
+        const bandwidthBps = link.bandwidth_bps || link.bandwidth || link.live?.bandwidth;
+        const width = explicitWidth
+            ? Math.max(0.5, explicitWidth)
+            : getBandwidthBasedLinkWidth(bandwidthBps, defaultLinkStyle.width || 2);
 
         // Draw link line (static). In flow mode the line is solid; in dash
         // mode the line stroke is delegated to the overlay (drawLinkDynamic)
@@ -984,7 +993,11 @@ function embedUrl(path) {
         const metric = getLinkMetric(link);
         const pct = getLinkPct(link, metric);
         const linkStyle = link.style || {};
-        const width = Math.max(0.5, linkStyle.width || link.width || defaultLinkStyle.width || 2);
+        const explicitWidth = linkStyle.width || link.width;
+        const bandwidthBps = link.bandwidth_bps || link.bandwidth || link.live?.bandwidth;
+        const width = explicitWidth
+            ? Math.max(0.5, explicitWidth)
+            : getBandwidthBasedLinkWidth(bandwidthBps, defaultLinkStyle.width || 2);
 
         if (flowAnimationEnabled) {
             drawFlowParticles(link, x1, y1, x2, y2, pct, points, octx);

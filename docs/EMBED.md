@@ -56,6 +56,15 @@ Colors and legend bands come from `weathermapng.colors` and
 `style.via_style` use the map's `options.default_link_style.via_style`, then
 `weathermapng.link_style` (default `straight`).
 
+Link width scales with configured or live capacity in both the editor and
+viewer: the configured default width is the 10 Gbps baseline, with higher
+capacities drawn thicker (for example, a 40 Gbps LAG is thicker than a 10 Gbps
+link, and 100 Gbps is thicker still). A per-link `style.width` overrides this
+scaling. The viewer and SVG export use LibreNMS `ifSpeed` when no capacity is
+configured; in the editor, that capacity is loaded for links with selected
+ports. If LibreNMS reports a LAG as a single 10 Gbps port, its width will match
+a 10 Gbps link.
+
 Device-backed nodes without a recognized device type or explicit shape use a
 network-device symbol. Red pulsing indicates that LibreNMS reports the device
 as down; an explicit node shape still overrides the default symbol.
@@ -96,7 +105,8 @@ Both buttons download from the browser; nothing is rendered server-side.
 The SVG is a self-contained document: `viewBox` matches the map dimensions, the
 background rect uses `map.background`, and there are no external assets,
 scripts, or `foreignObject` content. Link `style.via_points`/`via_style` and
-`style.color`/`style.width` are honored; without an explicit color the stroke
+`style.color`/`style.width` are honored; without an explicit width the stroke
+scales with capacity as described above, and without an explicit color the stroke
 follows utilization thresholds. Link labels follow the selected `metric` and
 the `show_percentages`/`show_bandwidth` config switches, and are omitted for
 links without live values. Output is deterministic for the same map and live

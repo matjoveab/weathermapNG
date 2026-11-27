@@ -64,6 +64,28 @@ assert.ok(svg.includes('>50%</text>'), 'link label matches the canvas default (p
 assert.equal(svg.includes('1.00 Gb/s'), false, 'export no longer prints configured bandwidth instead of live metric');
 assert.equal(svg.includes('500.00 Mb/s'), false, 'link without live traffic gets no label');
 
+const capacityMap = {
+    width: 400,
+    height: 100,
+    options: { default_link_style: { width: 2 } },
+    nodes: [{ id: 1, x: 0, y: 0 }, { id: 2, x: 400, y: 0 }],
+    links: [
+        { id: 1, src: 1, dst: 2, bandwidth_bps: 1e10 },
+        { id: 2, src: 1, dst: 2, bandwidth_bps: 4e10 },
+        { id: 3, src: 1, dst: 2, bandwidth_bps: 1e11 },
+        { id: 4, src: 1, dst: 2 },
+    ],
+};
+const capacitySvg = build(capacityMap, { links: { 4: { bandwidth: 4e10 } } });
+const capacityWidths = Array.from(
+    capacitySvg.matchAll(/<path d="M [^"]+" fill="none" stroke="[^"]+" stroke-width="([^"]+)"/g),
+    match => Number(match[1])
+);
+assert.equal(capacityWidths[0], 2, '10 Gbps uses the configured default width');
+assert.ok(capacityWidths[1] > capacityWidths[0], '40 Gbps LAG is thicker than 10 Gbps');
+assert.ok(capacityWidths[2] > capacityWidths[1], '100 Gbps is thicker than a 40 Gbps LAG');
+assert.equal(capacityWidths[3], capacityWidths[1], 'live LibreNMS capacity scales links without configured bandwidth');
+
 // The exported label follows the selected metric, exactly like the canvas.
 assert.ok(build(map, live, { metric: 'in' }).includes('>500.00 Mb/s</text>'), 'metric=in exports inbound');
 assert.ok(build(map, live, { metric: 'out' }).includes('>400.00 Mb/s</text>'), 'metric=out exports outbound');

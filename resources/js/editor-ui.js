@@ -422,6 +422,32 @@ function redo() {
     WMNGToast.info('Redone', { duration: 1000 });
 }
 
+function loadLinkCapacities(id) {
+    const linksWithPorts = S.links.filter(link => !link.bw && (link.portA || link.portB));
+    if (!linksWithPorts.length) return;
+
+    fetch(S.uris.maps + '/' + id + '/live', {
+        headers: { 'Accept': 'application/json' }
+    })
+        .then(response => {
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            return response.json();
+        })
+        .then(data => {
+            if (String(id) !== String(S.mapId)) return;
+            let changed = false;
+            linksWithPorts.forEach(link => {
+                const liveLink = data.links && data.links[link.id];
+                if (liveLink && Number.isFinite(liveLink.bandwidth) && liveLink.bandwidth > 0) {
+                    link.capacityBps = liveLink.bandwidth;
+                    changed = true;
+                }
+            });
+            if (changed) renderEditor();
+        })
+        .catch(error => console.warn('Failed to load link capacities for editor widths', error));
+}
+
 function loadMapData(id) {
     fetch(S.uris.maps + '/' + id + '/json', {
         headers: { 'Accept': 'application/json' }
@@ -487,6 +513,7 @@ function loadMapData(id) {
             renderNodesList();
             updateStatusCounts();
             markSaved();
+            loadLinkCapacities(id);
         })
         .catch(error => {
             S.mapDataLoadFailed = true;

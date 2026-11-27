@@ -383,6 +383,12 @@ function findNodeById(id) {
     return S.nodes.find(node => node.id === id || node.dbId === id);
 }
 
+function getBandwidthBasedLinkWidth(bandwidthBps, baseWidth) {
+    if (!Number.isFinite(bandwidthBps) || bandwidthBps <= 0) return baseWidth;
+    const scale = Math.max(0.65, Math.min(1.75, 1 + 0.75 * Math.log10(bandwidthBps / 10000000000)));
+    return Math.max(0.5, Math.min(20, baseWidth * scale));
+}
+
 function getNodeColor(node) {
     const status = node.status || 'unknown';
     if (status === 'down') return '#dc3545';
@@ -568,7 +574,10 @@ function drawLink(link) {
     }
 
     ctx.strokeStyle = (link.style && link.style.color) ? link.style.color : (defaultLinkStyle.color || '#6c757d');
-    ctx.lineWidth = (link.style && link.style.width) ? link.style.width : (defaultLinkStyle.width || 2);
+    const explicitWidth = (link.style && link.style.width) || link.width;
+    ctx.lineWidth = explicitWidth
+        ? Math.max(0.5, explicitWidth)
+        : getBandwidthBasedLinkWidth(link.bw || link.capacityBps, defaultLinkStyle.width || 2);
     ctx.stroke();
 
     link._segs = buildLinkHitSegments(points, viaStyle);
