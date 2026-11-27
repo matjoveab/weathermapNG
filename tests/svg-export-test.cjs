@@ -84,6 +84,7 @@ const capacityWidths = Array.from(
 assert.equal(capacityWidths[0], 2, '10 Gbps uses the configured default width');
 assert.ok(capacityWidths[1] > capacityWidths[0], '40 Gbps LAG is thicker than 10 Gbps');
 assert.ok(capacityWidths[2] > capacityWidths[1], '100 Gbps is thicker than a 40 Gbps LAG');
+assert.ok(capacityWidths[2] >= capacityWidths[1] * 1.25, '100 Gbps is noticeably thicker than 40 Gbps');
 assert.equal(capacityWidths[3], capacityWidths[1], 'live LibreNMS capacity scales links without configured bandwidth');
 
 // The exported label follows the selected metric, exactly like the canvas.

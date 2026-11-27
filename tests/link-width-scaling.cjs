@@ -26,6 +26,7 @@ for (const file of ['../resources/js/editor-canvas.js', '../resources/js/embed-a
     assert.ok(thirtyGbps >= tenGbps * 1.5, `${file}: 30 Gbps is visibly thicker than 10 Gbps`);
     assert.ok(fortyGbps > tenGbps, `${file}: 40 Gbps LAG is thicker than 10 Gbps`);
     assert.ok(hundredGbps > fortyGbps, `${file}: 100 Gbps is thicker than a 40 Gbps LAG`);
+    assert.ok(hundredGbps >= fortyGbps * 1.25, `${file}: 100 Gbps is noticeably thicker than 40 Gbps`);
     assert.equal(widthFor(null, 2), 2, `${file}: unknown capacity keeps the base width`);
     assert.equal(widthFor(1000000000000, 20), 20, `${file}: width is capped`);
 }
