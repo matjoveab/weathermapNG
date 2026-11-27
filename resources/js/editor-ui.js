@@ -856,6 +856,7 @@ function openAutoDiscovery() {
 
 function autoDiscoverMap() {
     const os = document.getElementById('autodiscover-os').value.trim();
+    const hardware = document.getElementById('autodiscover-hardware').value.trim();
     $('#autoDiscoveryModal').modal('hide');
     WMNGLoading.show('Running auto-discovery...');
     fetch(S.uris.map + '/' + S.mapId + '/autodiscover', {
@@ -865,7 +866,7 @@ function autoDiscoverMap() {
             'Accept': 'application/json',
             'X-CSRF-TOKEN': getCsrfToken(),
         },
-        body: JSON.stringify({ os }),
+        body: JSON.stringify({ os, hardware }),
     })
         .then(r => {
             if (!r.ok) {

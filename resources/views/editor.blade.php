@@ -531,7 +531,9 @@
             <div class="modal-body">
                 <label for="autodiscover-os">OS filter</label>
                 <input type="text" id="autodiscover-os" class="form-control" value="timos" aria-describedby="autodiscover-os-help">
-                <small id="autodiscover-os-help" class="form-text text-muted">Comma-separated OS matches. Both link endpoints must match. Leave empty for all devices.</small>
+                <label for="autodiscover-hardware" class="mt-2">Hardware filter</label>
+                <input type="text" id="autodiscover-hardware" class="form-control" placeholder="X620-10x">
+                <small id="autodiscover-os-help" class="form-text text-muted">Comma-separated partial matches. If both filters are filled, links must connect one OS match to one hardware match. With one filter, both ends must match it. Leave both empty for all devices.</small>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>

@@ -30,12 +30,16 @@ class AutoDiscoveryService
     {
         $devices = $this->discoverDevices($params);
         $candidateIds = array_map('intval', array_column($devices, 'device_id'));
+        $osFilters = $params['osFilter'] ?? [];
+        $hardwareFilters = $params['hardwareFilter'] ?? [];
 
         if (empty($candidateIds)) {
             Log::info("WeathermapNG: Auto-discovery found no candidate devices for map {$map->id}.");
             return ['nodes_added' => 0, 'links_added' => 0];
         }
 
+        $osCandidateIds = $this->matchingDeviceIdSet($devices, 'os', $osFilters);
+        $hardwareCandidateIds = $this->matchingDeviceIdSet($devices, 'hardware', $hardwareFilters);
         $existingNodes = $this->getExistingNodeMapping($map);
         $nodeMapping = [];
         $nodesAdded = 0;
@@ -43,11 +47,15 @@ class AutoDiscoveryService
 
         // Node and link creation run in one transaction so a failure
         // mid-discovery can't leave the map half-seeded.
-        DB::transaction(function () use ($map, $devices, $existingNodes, $params, $candidateIds, &$nodeMapping, &$nodesAdded, &$linksAdded) {
+        DB::transaction(function () use ($map, $devices, $existingNodes, $params, $candidateIds, $osFilters, $hardwareFilters, $osCandidateIds, $hardwareCandidateIds, &$nodeMapping, &$nodesAdded, &$linksAdded) {
+            $linkRows = $this->queryTopologyLinks($candidateIds, !empty($osFilters) || !empty($hardwareFilters));
+            if (!empty($osFilters) && !empty($hardwareFilters)) {
+                $linkRows = $this->filterMixedTopologyLinks($linkRows, $osCandidateIds, $hardwareCandidateIds);
+                $devices = $this->filterDevicesForLinks($devices, $linkRows);
+            }
+
             $nodeMapping = $this->createMissingNodes($map, $devices, $existingNodes, $params['minDegree']);
             $nodesAdded = count($nodeMapping) - count($existingNodes);
-
-            $linkRows = $this->queryTopologyLinks($candidateIds, !empty($params['osFilter']));
 
             if (empty($linkRows)) {
                 Log::info("WeathermapNG: Auto-discovery found no LibreNMS topology links for map {$map->id}.");
@@ -72,34 +80,93 @@ class AutoDiscoveryService
     {
         return [
             'minDegree' => max(0, (int) ($params['min_degree'] ?? 0)),
-            'osFilter' => array_values(array_filter(array_map('trim', explode(',', trim((string) ($params['os'] ?? '')))))),
+            'osFilter' => $this->parseFilterList($params['os'] ?? ''),
+            'hardwareFilter' => $this->parseFilterList($params['hardware'] ?? ''),
         ];
     }
 
     private function discoverDevices(array $params): array
     {
-        $query = $this->buildDeviceQuery($params['osFilter']);
+        $query = $this->buildDeviceQuery($params['osFilter'] ?? [], $params['hardwareFilter'] ?? []);
         $devices = $query->get()->toArray();
 
         return array_map(fn($device) => (array) $device, $devices);
     }
 
-    private function buildDeviceQuery(array $osFilters): object
+    private function buildDeviceQuery(array $osFilters, array $hardwareFilters): object
     {
         $baseQuery = class_exists('\\App\\Models\\Device')
-            ? \App\Models\Device::where('disabled', 0)->where('ignore', 0)->select('device_id', 'hostname', 'sysName', 'os')
-            : DB::table('devices')->where('disabled', 0)->where('ignore', 0)->select('device_id', 'hostname', 'sysName', 'os');
+            ? \App\Models\Device::where('disabled', 0)->where('ignore', 0)->select('device_id', 'hostname', 'sysName', 'os', 'hardware')
+            : DB::table('devices')->where('disabled', 0)->where('ignore', 0)->select('device_id', 'hostname', 'sysName', 'os', 'hardware');
 
-        if (!empty($osFilters)) {
-            $baseQuery->where(function ($query) use ($osFilters) {
-                foreach ($osFilters as $index => $filter) {
-                    $method = $index === 0 ? 'where' : 'orWhere';
-                    $query->$method('os', 'like', '%' . $filter . '%');
-                }
+        if (!empty($osFilters) && !empty($hardwareFilters)) {
+            $baseQuery->where(function ($query) use ($osFilters, $hardwareFilters) {
+                $query->where(function ($osQuery) use ($osFilters) {
+                    $this->addDeviceFilters($osQuery, 'os', $osFilters);
+                })->orWhere(function ($hardwareQuery) use ($hardwareFilters) {
+                    $this->addDeviceFilters($hardwareQuery, 'hardware', $hardwareFilters);
+                });
             });
+        } elseif (!empty($osFilters)) {
+            $this->addDeviceFilters($baseQuery, 'os', $osFilters);
+        } elseif (!empty($hardwareFilters)) {
+            $this->addDeviceFilters($baseQuery, 'hardware', $hardwareFilters);
         }
 
         return $baseQuery;
+    }
+
+    private function addDeviceFilters(object $query, string $column, array $filters): void
+    {
+        $query->where(function ($filterQuery) use ($column, $filters) {
+            foreach ($filters as $index => $filter) {
+                $method = $index === 0 ? 'where' : 'orWhere';
+                $filterQuery->$method($column, 'like', '%' . $filter . '%');
+            }
+        });
+    }
+
+    private function parseFilterList($value): array
+    {
+        return array_values(array_filter(array_map('trim', explode(',', trim((string) $value)))));
+    }
+
+    private function matchingDeviceIdSet(array $devices, string $field, array $filters): array
+    {
+        $matches = [];
+        foreach ($devices as $device) {
+            $value = (string) ($device[$field] ?? '');
+            foreach ($filters as $filter) {
+                if ($filter !== '' && stripos($value, $filter) !== false) {
+                    $matches[(int) $device['device_id']] = true;
+                    break;
+                }
+            }
+        }
+
+        return $matches;
+    }
+
+    private function filterMixedTopologyLinks(array $links, array $osCandidateIds, array $hardwareCandidateIds): array
+    {
+        return array_values(array_filter($links, function (array $link) use ($osCandidateIds, $hardwareCandidateIds) {
+            $localId = (int) ($link['local_device_id'] ?? 0);
+            $remoteId = (int) ($link['remote_device_id'] ?? 0);
+
+            return (isset($osCandidateIds[$localId]) && isset($hardwareCandidateIds[$remoteId]))
+                || (isset($hardwareCandidateIds[$localId]) && isset($osCandidateIds[$remoteId]));
+        }));
+    }
+
+    private function filterDevicesForLinks(array $devices, array $links): array
+    {
+        $linkedDeviceIds = [];
+        foreach ($links as $link) {
+            $linkedDeviceIds[(int) $link['local_device_id']] = true;
+            $linkedDeviceIds[(int) $link['remote_device_id']] = true;
+        }
+
+        return array_values(array_filter($devices, fn($device) => isset($linkedDeviceIds[(int) $device['device_id']])));
     }
 
     private function getExistingNodeMapping(Map $map): array
@@ -169,7 +236,7 @@ class AutoDiscoveryService
 
     /**
      * Pull LibreNMS topology links (LLDP/XDP/CDP) that touch any candidate
-     * device. With an OS filter, both ends must be candidate devices.
+     * device. With either filter active, both ends must be candidate devices.
      */
     private function queryTopologyLinks(array $candidateIds, bool $requireBothCandidates): array
     {

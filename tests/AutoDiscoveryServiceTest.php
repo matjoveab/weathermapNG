@@ -21,6 +21,7 @@ class AutoDiscoveryServiceTest extends TestCase
 
         $this->assertEquals(0, $result['minDegree']);
         $this->assertEmpty($result['osFilter']);
+        $this->assertEmpty($result['hardwareFilter']);
     }
 
     public function test_validate_params_with_min_degree(): void
@@ -58,6 +59,13 @@ class AutoDiscoveryServiceTest extends TestCase
         $this->assertEquals(['linux', 'ios', 'junos'], $result['osFilter']);
     }
 
+    public function test_validate_params_parses_hardware_filters(): void
+    {
+        $result = $this->service->validateDiscoveryParams(['hardware' => ' X620-10x , X440 ']);
+
+        $this->assertEquals(['X620-10x', 'X440'], $result['hardwareFilter']);
+    }
+
     public function test_validate_params_filters_empty_strings(): void
     {
         $result = $this->service->validateDiscoveryParams(['os' => ',linux,,ios,']);
@@ -72,10 +80,12 @@ class AutoDiscoveryServiceTest extends TestCase
         $result = $this->service->validateDiscoveryParams([
             'min_degree' => '2',
             'os' => 'linux,ios',
+            'hardware' => 'X620-10x',
         ]);
 
         $this->assertEquals(2, $result['minDegree']);
         $this->assertCount(2, $result['osFilter']);
+        $this->assertSame(['X620-10x'], $result['hardwareFilter']);
     }
 
     public function test_create_link_key_is_deterministic(): void

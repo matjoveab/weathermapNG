@@ -96,6 +96,7 @@ class AutoDiscoveryTest extends TestCase
             $t->string('hostname');
             $t->string('sysName')->nullable();
             $t->string('os')->default('');
+            $t->string('hardware')->nullable();
             $t->boolean('disabled')->default(0);
             $t->boolean('ignore')->default(0);
             $t->boolean('status')->default(1);
@@ -128,12 +129,13 @@ class AutoDiscoveryTest extends TestCase
         return $map;
     }
 
-    private function seedDevice(int $id, string $hostname, string $os = 'linux'): void
+    private function seedDevice(int $id, string $hostname, string $os = 'linux', ?string $hardware = null): void
     {
         $this->capsule->getConnection()->table('devices')->insert([
             'device_id' => $id,
             'hostname' => $hostname,
             'os' => $os,
+            'hardware' => $hardware,
             'disabled' => 0,
             'ignore' => 0,
         ]);
@@ -265,6 +267,37 @@ class AutoDiscoveryTest extends TestCase
         $this->assertSame(1, $summary['links_added']);
         $link = Link::where('map_id', 8)->firstOrFail();
         $this->assertSame([10, 20], [
+            (int) Node::find($link->src_node_id)->device_id,
+            (int) Node::find($link->dst_node_id)->device_id,
+        ]);
+    }
+
+    public function test_os_and_hardware_filters_only_discover_mixed_device_pairs(): void
+    {
+        $map = Map::forceCreate(['id' => 11, 'name' => 'nokia-extreme', 'options' => []]);
+        $this->seedDevice(10, 'nokia-a', 'timos', 'Nokia 7750 SR');
+        $this->seedDevice(20, 'extreme-x620', 'exos', 'Extreme X620-10x');
+        $this->seedDevice(30, 'nokia-b', 'timos', 'Nokia 7250');
+        $this->seedDevice(40, 'extreme-x440', 'exos', 'Extreme X440');
+        foreach ([[10, 100], [20, 200], [30, 300], [40, 400]] as [$deviceId, $portId]) {
+            $this->seedPort($deviceId, $portId, 1);
+        }
+
+        $this->seedTopologyLink(10, 100, 20, 200);
+        $this->seedTopologyLink(20, 200, 10, 100);
+        $this->seedTopologyLink(10, 100, 30, 300);
+        $this->seedTopologyLink(20, 200, 40, 400);
+
+        $summary = $this->service->discoverAndSeedMap($map, $this->service->validateDiscoveryParams([
+            'os' => 'timos',
+            'hardware' => 'X620-10x',
+        ]));
+
+        $this->assertSame(2, $summary['nodes_added']);
+        $this->assertSame(1, $summary['links_added']);
+        $this->assertSame(2, Node::where('map_id', 11)->count());
+        $link = Link::where('map_id', 11)->firstOrFail();
+        $this->assertEqualsCanonicalizing([10, 20], [
             (int) Node::find($link->src_node_id)->device_id,
             (int) Node::find($link->dst_node_id)->device_id,
         ]);
