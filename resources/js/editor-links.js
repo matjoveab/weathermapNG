@@ -78,6 +78,8 @@ function openLinkModal(linkIndex) {
 
     const srcNode = findNodeById(link.srcId);
     const dstNode = findNodeById(link.dstId);
+    document.getElementById('link-src-node-label').textContent = srcNode ? (srcNode.label || 'Node') : 'Unknown node';
+    document.getElementById('link-dst-node-label').textContent = dstNode ? (dstNode.label || 'Node') : 'Unknown node';
     const srcPortSelect = document.getElementById('link-src-port');
     const dstPortSelect = document.getElementById('link-dst-port');
     const bandwidthValue = document.getElementById('link-bandwidth-value');

@@ -213,6 +213,14 @@ function handleMouseDown(event) {
         return;
     }
 
+    if (!node) {
+        const link = getLinkAt(x, y);
+        if (link) {
+            openLinkModal(S.links.indexOf(link));
+            return;
+        }
+    }
+
     if (node) {
         // Multi-select: shift/ctrl-click toggles membership in the set; a
         // plain click in selection mode keeps the set (anchoring drag), a
@@ -563,11 +571,64 @@ function drawLink(link) {
     ctx.lineWidth = (link.style && link.style.width) ? link.style.width : (defaultLinkStyle.width || 2);
     ctx.stroke();
 
-    // Store segments for hit-testing
-    link._segs = [];
+    link._segs = buildLinkHitSegments(points, viaStyle);
+}
+
+function buildLinkHitSegments(points, viaStyle) {
+    const segments = [];
     for (let i = 1; i < points.length; i++) {
-        link._segs.push({ x1: points[i - 1].x, y1: points[i - 1].y, x2: points[i].x, y2: points[i].y });
+        const p1 = points[i - 1];
+        const p2 = points[i];
+        if (viaStyle !== 'curved' || points.length <= 2) {
+            segments.push({ x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y });
+            continue;
+        }
+
+        const p0 = points[Math.max(0, i - 2)];
+        const p3 = points[Math.min(points.length - 1, i + 1)];
+        const cp1x = p1.x + (p2.x - p0.x) / 6;
+        const cp1y = p1.y + (p2.y - p0.y) / 6;
+        const cp2x = p2.x - (p3.x - p1.x) / 6;
+        const cp2y = p2.y - (p3.y - p1.y) / 6;
+        let previous = p1;
+        for (let step = 1; step <= 16; step++) {
+            const t = step / 16;
+            const inverse = 1 - t;
+            const point = {
+                x: inverse ** 3 * p1.x + 3 * inverse ** 2 * t * cp1x + 3 * inverse * t ** 2 * cp2x + t ** 3 * p2.x,
+                y: inverse ** 3 * p1.y + 3 * inverse ** 2 * t * cp1y + 3 * inverse * t ** 2 * cp2y + t ** 3 * p2.y,
+            };
+            segments.push({ x1: previous.x, y1: previous.y, x2: point.x, y2: point.y });
+            previous = point;
+        }
     }
+    return segments;
+}
+
+function getLinkAt(x, y) {
+    const rect = S.canvas.getBoundingClientRect();
+    const screenScale = (rect.width / S.mapWidth) * S.viewScale;
+    const hitRadius = 8 / Math.max(screenScale, 0.0001);
+    let closest = null;
+    let closestDistance = hitRadius;
+
+    for (let i = S.links.length - 1; i >= 0; i--) {
+        const link = S.links[i];
+        for (const segment of link._segs || []) {
+            const dx = segment.x2 - segment.x1;
+            const dy = segment.y2 - segment.y1;
+            const lengthSquared = dx * dx + dy * dy;
+            const t = lengthSquared === 0
+                ? 0
+                : Math.max(0, Math.min(1, ((x - segment.x1) * dx + (y - segment.y1) * dy) / lengthSquared));
+            const distance = Math.hypot(x - (segment.x1 + t * dx), y - (segment.y1 + t * dy));
+            if (distance < closestDistance) {
+                closest = link;
+                closestDistance = distance;
+            }
+        }
+    }
+    return closest;
 }
 
 function renderEditor() {
@@ -647,7 +708,10 @@ function renderEditor() {
             && Math.max(minY, vTop) <= Math.min(maxY, vBottom);
     };
 
-    for (const l of S.links) if (linkVisible(l)) drawLink(l);
+    for (const l of S.links) {
+        if (linkVisible(l)) drawLink(l);
+        else l._segs = [];
+    }
     for (const n of S.nodes) if (nodeVisible(n)) drawNode(n);
 
     // Rubber-band marquee overlay (in transformed canvas coords).

@@ -551,11 +551,11 @@
             </div>
             <div class="modal-body">
                 <div class="mb-3">
-                    <label class="form-label">Source Port</label>
+                    <label class="form-label">Source: <span id="link-src-node-label"></span> (port)</label>
                     <select id="link-src-port" class="form-control"></select>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label">Destination Port</label>
+                    <label class="form-label">Destination: <span id="link-dst-node-label"></span> (port)</label>
                     <select id="link-dst-port" class="form-control"></select>
                 </div>
                 <div class="mb-3">
