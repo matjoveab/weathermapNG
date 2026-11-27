@@ -257,8 +257,11 @@ assert.equal(particle.speed, undefined, 'particle speed is no longer randomized 
 flowContext.drawFlowParticles(flowLink, 0, 0, 100, 0, 80, null, noOpCanvas);
 const fastProgress = particle.progress;
 assert.ok(fastProgress - slowProgress > 0.003, 'higher utilization moves existing particles faster');
+flowContext.drawFlowParticles(flowLink, 0, 0, 100, 0, 1, null, noOpCanvas);
+const lowProgress = particle.progress;
+assert.ok(lowProgress - fastProgress < (fastProgress - slowProgress) / 10, 'low utilization moves particles much more slowly');
 flowContext.drawFlowParticles(flowLink, 0, 0, 100, 0, 0, null, noOpCanvas);
-assert.ok(particle.progress - fastProgress < fastProgress - slowProgress, 'zero utilization with traffic uses the low speed');
+assert.ok(particle.progress - lowProgress < lowProgress - fastProgress, 'zero utilization with traffic has no animation speed');
 
 // embed-app applies the budget when building particles and keeps the controls.
 const budgetHelper = functionBody(app, 'particleBudgetForMap');
