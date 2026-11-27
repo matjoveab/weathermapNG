@@ -17,7 +17,7 @@ function embedUrl(path) {
 }
 function getBandwidthBasedLinkWidth(bandwidthBps, baseWidth) {
     if (!Number.isFinite(bandwidthBps) || bandwidthBps <= 0) return baseWidth;
-    const scale = Math.max(0.65, Math.min(1.75, 1 + 0.75 * Math.log10(bandwidthBps / 10000000000)));
+    const scale = Math.max(0.65, Math.min(2.25, 1 + 1.5 * Math.log10(bandwidthBps / 10000000000)));
     return Math.max(0.5, Math.min(20, baseWidth * scale));
 }
         const mapDataIn = window.WMNG.EmbedData || {};

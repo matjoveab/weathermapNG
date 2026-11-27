@@ -325,7 +325,7 @@
             return Math.max(0.5, Math.min(MAX_LINK_WIDTH, baseWidth));
         }
 
-        const scale = Math.max(0.65, Math.min(1.75, 1 + 0.75 * Math.log10(capacity / 10000000000)));
+        const scale = Math.max(0.65, Math.min(2.25, 1 + 1.5 * Math.log10(capacity / 10000000000)));
         return Math.max(0.5, Math.min(MAX_LINK_WIDTH, baseWidth * scale));
     }
 

@@ -18,10 +18,12 @@ function loadWidthFunction(file) {
 for (const file of ['../resources/js/editor-canvas.js', '../resources/js/embed-app.js']) {
     const widthFor = loadWidthFunction(file);
     const tenGbps = widthFor(10000000000, 2);
+    const thirtyGbps = widthFor(30000000000, 2);
     const fortyGbps = widthFor(40000000000, 2);
     const hundredGbps = widthFor(100000000000, 2);
 
     assert.equal(tenGbps, 2, `${file}: 10 Gbps uses the configured base width`);
+    assert.ok(thirtyGbps >= tenGbps * 1.5, `${file}: 30 Gbps is visibly thicker than 10 Gbps`);
     assert.ok(fortyGbps > tenGbps, `${file}: 40 Gbps LAG is thicker than 10 Gbps`);
     assert.ok(hundredGbps > fortyGbps, `${file}: 100 Gbps is thicker than a 40 Gbps LAG`);
     assert.equal(widthFor(null, 2), 2, `${file}: unknown capacity keeps the base width`);
